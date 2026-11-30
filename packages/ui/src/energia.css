@@ -1,0 +1,70 @@
+/* ENERGIA WORLD — base visual compartilhada (jogo + portal). Sem fontes/CDNs externos. */
+:root {
+  --ew-brand: #F2B705;
+  --ew-brand-dark: #C98E00;
+  --ew-petrol: #0B3C5D;
+  --ew-petrol-dark: #06243A;
+  --ew-safety: #2BB673;
+  --ew-danger: #E5484D;
+  --ew-warning: #E8772E;
+  --ew-info: #2B7BD6;
+  --ew-bg: #0A141C;
+  --ew-surface: #102230;
+  --ew-surface-2: #16303F;
+  --ew-border: #24455A;
+  --ew-text: #E9EEF2;
+  --ew-text-muted: #9DB0BF;
+  --ew-radius-sm: 4px;
+  --ew-radius-md: 8px;
+  --ew-radius-lg: 14px;
+  --ew-font-ui: 'Segoe UI', 'Inter', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ew-font-mono: 'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace;
+}
+
+.ew-panel {
+  background: linear-gradient(180deg, var(--ew-surface-2), var(--ew-surface));
+  border: 1px solid var(--ew-border);
+  border-top: 3px solid var(--ew-brand);
+  border-radius: var(--ew-radius-md);
+  color: var(--ew-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+
+.ew-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: 600 14px/1 var(--ew-font-ui);
+  padding: 9px 14px; border-radius: var(--ew-radius-sm);
+  border: 1px solid var(--ew-border); background: var(--ew-surface-2); color: var(--ew-text);
+  cursor: pointer; transition: background .12s ease, border-color .12s ease, transform .06s ease;
+}
+.ew-btn:hover { border-color: var(--ew-brand); }
+.ew-btn:active { transform: translateY(1px); }
+.ew-btn:focus-visible { outline: 2px solid var(--ew-brand); outline-offset: 2px; }
+.ew-btn:disabled { opacity: .5; cursor: not-allowed; }
+.ew-btn--primary { background: var(--ew-brand); color: #1a1300; border-color: var(--ew-brand-dark); }
+.ew-btn--primary:hover { background: #ffc81f; }
+.ew-btn--danger { background: var(--ew-danger); color: #fff; border-color: #b8353a; }
+.ew-btn--ghost { background: transparent; }
+
+.ew-input, .ew-select, .ew-textarea {
+  font: 14px/1.4 var(--ew-font-ui); color: var(--ew-text);
+  background: var(--ew-bg); border: 1px solid var(--ew-border); border-radius: var(--ew-radius-sm);
+  padding: 8px 10px; width: 100%; box-sizing: border-box;
+}
+.ew-input:focus, .ew-select:focus, .ew-textarea:focus { outline: none; border-color: var(--ew-brand); }
+
+.ew-badge {
+  display: inline-block; font: 600 11px/1 var(--ew-font-ui); letter-spacing: .03em; text-transform: uppercase;
+  padding: 4px 7px; border-radius: 999px; background: var(--ew-surface-2); border: 1px solid var(--ew-border); color: var(--ew-text);
+}
+
+.ew-demo-seal {
+  font: 600 11px/1.3 var(--ew-font-ui); color: #1a1300; background: var(--ew-brand);
+  padding: 4px 8px; border-radius: var(--ew-radius-sm); display: inline-block;
+}
+
+.ew-table { width: 100%; border-collapse: collapse; font: 14px/1.4 var(--ew-font-ui); color: var(--ew-text); }
+.ew-table th { text-align: left; color: var(--ew-text-muted); font-weight: 600; border-bottom: 1px solid var(--ew-border); padding: 8px; }
+.ew-table td { border-bottom: 1px solid rgba(36, 69, 90, .5); padding: 8px; }
+
+.ew-disclaimer { font: 12px/1.5 var(--ew-font-ui); color: var(--ew-text-muted); border-left: 3px solid var(--ew-warning); padding-left: 10px; }

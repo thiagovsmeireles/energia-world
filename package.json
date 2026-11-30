@@ -1,0 +1,35 @@
+{
+  "name": "energia-world",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ENERGIA WORLD — Plataforma 2D multiplayer de aprendizagem gamificada e simulação operacional da Construtora Energia",
+  "author": "Thiago Meireles — Construtora Energia",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,MP,GAME,WEB -c cyan,magenta,yellow,green \"npm run dev -w @energia/api\" \"npm run dev -w @energia/multiplayer\" \"npm run dev -w @energia/game\" \"npm run dev -w @energia/web\"",
+    "dev:game": "npm run dev -w @energia/game",
+    "dev:web": "npm run dev -w @energia/web",
+    "dev:api": "npm run dev -w @energia/api",
+    "dev:multiplayer": "npm run dev -w @energia/multiplayer",
+    "build": "npm run build -w @energia/api && npm run build -w @energia/multiplayer && npm run build -w @energia/game && npm run build -w @energia/web",
+    "typecheck:packages": "tsc -p packages/shared --noEmit && tsc -p packages/contracts --noEmit && tsc -p packages/moderation --noEmit && tsc -p packages/knowledge --noEmit && tsc -p packages/missions --noEmit && tsc -p packages/game-core --noEmit && tsc -p packages/ui --noEmit",
+    "typecheck": "npm run typecheck:packages && npm run typecheck -w @energia/api && npm run typecheck -w @energia/multiplayer && npm run typecheck -w @energia/game && npm run typecheck -w @energia/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.1.2",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

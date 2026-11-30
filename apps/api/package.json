@@ -1,0 +1,36 @@
+{
+  "name": "@energia/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ENERGIA WORLD — API (Fastify + PostgreSQL/PGlite)",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "build": "tsc --noEmit && tsup src/server.ts --format esm --platform node --target node22 --out-dir dist --clean --no-external @energia/shared --no-external @energia/contracts --no-external @energia/missions --no-external @energia/knowledge --no-external @energia/game-core --no-external @energia/moderation",
+    "typecheck": "tsc --noEmit",
+    "migrate": "tsx src/db/migrate-cli.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@energia/contracts": "*",
+    "@energia/game-core": "*",
+    "@energia/knowledge": "*",
+    "@energia/missions": "*",
+    "@energia/moderation": "*",
+    "@energia/shared": "*",
+    "@fastify/cors": "^11.0.0",
+    "@fastify/helmet": "^13.0.0",
+    "@fastify/jwt": "^10.0.0",
+    "@fastify/multipart": "^10.0.0",
+    "@fastify/rate-limit": "^11.0.0",
+    "bcryptjs": "^3.0.2",
+    "fastify": "^5.6.0",
+    "pg": "^8.16.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.0",
+    "tsup": "^8.5.0"
+  }
+}

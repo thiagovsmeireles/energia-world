@@ -1,0 +1,29 @@
+{
+  "name": "@energia/game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ENERGIA WORLD — cliente do jogo 2D (Phaser 3 + Vite)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "assets:export": "tsx scripts/export-assets.ts"
+  },
+  "dependencies": {
+    "@energia/contracts": "*",
+    "@energia/game-core": "*",
+    "@energia/knowledge": "*",
+    "@energia/missions": "*",
+    "@energia/shared": "*",
+    "@energia/ui": "*",
+    "colyseus.js": "^0.16.22",
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^7.0.0",
+    "vite": "^6.4.1"
+  }
+}

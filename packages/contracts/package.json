@@ -1,0 +1,15 @@
+{
+  "name": "@energia/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Contratos tipados entre jogo, portal, API e multiplayer (rotas, DTOs, protocolo).",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@energia/knowledge": "*",
+    "@energia/missions": "*",
+    "@energia/shared": "*"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@energia/multiplayer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ENERGIA WORLD — servidor multiplayer autoritativo (Colyseus)",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc --noEmit && tsup src/index.ts --format esm --platform node --target node22 --out-dir dist --clean --no-external @energia/shared --no-external @energia/contracts --no-external @energia/game-core --no-external @energia/moderation --no-external @energia/missions --no-external @energia/knowledge",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@colyseus/redis-presence": "^0.16.4",
+    "@colyseus/schema": "^3.0.76",
+    "@energia/contracts": "*",
+    "@energia/game-core": "*",
+    "@energia/moderation": "*",
+    "@energia/shared": "*",
+    "colyseus": "^0.16.5",
+    "fast-jwt": "^6.0.0"
+  },
+  "devDependencies": {
+    "@colyseus/testing": "^0.16.3",
+    "colyseus.js": "^0.16.22",
+    "tsup": "^8.5.0"
+  }
+}

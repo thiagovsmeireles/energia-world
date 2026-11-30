@@ -1,0 +1,22 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: energia-world-postgres
+    environment:
+      POSTGRES_USER: energia
+      POSTGRES_PASSWORD: energia_dev_local_only
+      POSTGRES_DB: energia_world
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: energia-world-redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:
