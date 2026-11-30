@@ -32,7 +32,8 @@ export class ChatModerator {
   constructor(opts: ModeratorOptions = {}) {
     this.opts = {
       extraBlockedTerms: opts.extraBlockedTerms ?? [],
-      allowedDomains: opts.allowedDomains ?? ['construtoraenergia.com.br', 'github.io'],
+      // Somente domínios próprios. Hospedagens públicas (ex.: github.io) ficam fora: qualquer pessoa publica nelas.
+      allowedDomains: opts.allowedDomains ?? ['construtoraenergia.com.br'],
       maxLength: opts.maxLength ?? LIMITS.chatMaxLength,
       messagesPerWindow: opts.messagesPerWindow ?? LIMITS.chatMessagesPerWindow,
       windowMs: opts.windowMs ?? LIMITS.chatWindowMs,

@@ -44,6 +44,18 @@ describe('checkLinks', () => {
     // encurtador real continua bloqueado mesmo se alguém o colocar na lista de permitidos
     expect(checkLinks('https://t.co/xyz', ['t.co']).suspicious.length).toBe(1);
   });
+  it('não é enganado por query, fragmento ou credenciais embutidas', () => {
+    const allow = ['construtoraenergia.com.br'];
+    expect(checkLinks('https://evil.com?x=.construtoraenergia.com.br', allow).allowed.length).toBe(0);
+    expect(checkLinks('https://evil.com#.construtoraenergia.com.br', allow).allowed.length).toBe(0);
+    expect(checkLinks('https://construtoraenergia.com.br@evil.com/x', allow).allowed.length).toBe(0);
+    expect(checkLinks('https://www.construtoraenergia.com.br:8443/doc', allow).allowed.length).toBe(1);
+  });
+  it('hospedagens públicas não são permitidas por padrão', () => {
+    const m = new ChatModerator();
+    const v = m.evaluate('u1', 'olha isso https://qualquer.github.io/premio');
+    expect(v.action).not.toBe('allow');
+  });
 });
 
 describe('ChatModerator', () => {

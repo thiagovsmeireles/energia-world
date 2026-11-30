@@ -88,14 +88,35 @@ function isShortener(host: string): boolean {
 
 export interface LinkCheck { hasLinks: boolean; suspicious: string[]; allowed: string[] }
 
+/**
+ * Extrai o hostname com o parser WHATWG (mesmo do navegador), evitando diferenças de
+ * interpretação como "evil.com?x=.dominio-permitido" ou "permitido@evil.com".
+ * Retorna null para URLs com credenciais embutidas ou não interpretáveis.
+ */
+function safeHostname(raw: string): string | null {
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `http://${raw}`);
+    if (url.username || url.password) return null;
+    return url.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export function checkLinks(text: string, allowedDomains: string[] = []): LinkCheck {
   const found = text.match(URL_RE) ?? [];
   const suspicious: string[] = [];
   const allowed: string[] = [];
+  const domains = allowedDomains.map((d) => d.trim().toLowerCase()).filter(Boolean);
   for (const raw of found) {
-    const host = raw.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].toLowerCase();
-    const ok = allowedDomains.some((d) => host === d || host.endsWith('.' + d));
-    if (ok && !isShortener(host) && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) allowed.push(raw);
+    const host = safeHostname(raw);
+    const ok =
+      host !== null &&
+      domains.some((d) => host === d || host.endsWith('.' + d)) &&
+      !isShortener(host) &&
+      !/^\d+\.\d+\.\d+\.\d+$/.test(host) &&
+      !host.startsWith('[');
+    if (ok) allowed.push(raw);
     else suspicious.push(raw);
   }
   return { hasLinks: found.length > 0, suspicious, allowed };
