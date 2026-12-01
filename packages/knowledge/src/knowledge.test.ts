@@ -5,7 +5,10 @@ import { searchDocs } from './search';
 import { editDoc, transition, WorkflowError } from './workflow';
 import { CATEGORIES, type KnowledgeDoc } from './types';
 import { EQUATORIAL_DOCS, EQUATORIAL_GUIDES } from './equatorial';
+import { MATERIALS_CATALOG, MATERIALS_DOCS, findMaterialGuide } from './materialsCatalog';
+import { MT_STRUCTURE_DOCS, MT_STRUCTURE_GUIDES, findStructureGuide } from './mtStructures';
 import { STRUCTURES, findComponent, findStructure } from './structures';
+import { VOLTAGE_DOCS, VOLTAGE_LESSONS, findVoltageLesson } from './voltageModule';
 
 const draft = (): KnowledgeDoc => ({ ...SEED_DOCS[0], status: 'RASCUNHO', approvedAt: null, technicalOwner: null, history: [] });
 
@@ -139,5 +142,71 @@ describe('acervo Equatorial Energia', () => {
   it('responde às buscas por código da norma e termo equatorial', () => {
     expect(searchDocs(SEED_DOCS, 'NT.00006')[0]?.id).toBe('doc-eqtl-nt00006');
     expect(searchDocs(SEED_DOCS, 'equatorial').length).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe('enciclopédia técnica MT/BT, materiais e tensão', () => {
+  it('cobre todas as 24 estruturas MT/BT (incluindo famílias N, B, M, U, CE, BT e Equip)', () => {
+    expect(MT_STRUCTURE_GUIDES).toHaveLength(24);
+    expect(MT_STRUCTURE_DOCS).toHaveLength(24);
+    const codes = new Set(MT_STRUCTURE_GUIDES.map((s) => s.code));
+    for (const expected of [
+      'N1', 'N2', 'N3', 'N4',
+      'B1', 'B2', 'B3', 'B4',
+      'M1', 'M2', 'M3', 'M4',
+      'U1', 'U2', 'U3', 'U4',
+      'CE1', 'CE2', 'CE3', 'CE4',
+      'SI1', 'SI3', 'ET', 'ESTAI',
+    ] as const) {
+      expect(codes.has(expected)).toBe(true);
+    }
+
+    const seedIds = new Set(SEED_DOCS.map((d) => d.id));
+    for (const s of MT_STRUCTURE_GUIDES) {
+      expect(seedIds.has(s.docId)).toBe(true);
+      expect(s.assemblySteps.length).toBeGreaterThanOrEqual(3);
+      expect(s.fieldInspection.length).toBeGreaterThanOrEqual(2);
+      expect(s.check.options.some((o) => o.correct)).toBe(true);
+      for (const m of s.materials) {
+        expect(findMaterialGuide(m.materialId)).toBeDefined();
+      }
+    }
+  });
+
+  it('catálogo de materiais tem 20 itens técnicos com especificações e checklist', () => {
+    expect(MATERIALS_CATALOG).toHaveLength(20);
+    expect(MATERIALS_DOCS).toHaveLength(20);
+    const seedIds = new Set(SEED_DOCS.map((d) => d.id));
+    for (const m of MATERIALS_CATALOG) {
+      expect(seedIds.has(m.docId)).toBe(true);
+      expect(m.technicalSpecs.length).toBeGreaterThanOrEqual(3);
+      expect(m.inspectionChecklist.length).toBeGreaterThanOrEqual(2);
+      expect(m.check.options.some((o) => o.correct)).toBe(true);
+    }
+  });
+
+  it('módulo de tensão elétrica reúne 8 lições estruturadas', () => {
+    expect(VOLTAGE_LESSONS).toHaveLength(8);
+    expect(VOLTAGE_DOCS).toHaveLength(8);
+    const seedIds = new Set(SEED_DOCS.map((d) => d.id));
+    for (const v of VOLTAGE_LESSONS) {
+      expect(seedIds.has(v.docId)).toBe(true);
+      expect(v.concepts.length).toBeGreaterThanOrEqual(3);
+      expect(v.practicalExamples.length).toBeGreaterThanOrEqual(2);
+      expect(v.safetyChecklist.length).toBeGreaterThanOrEqual(3);
+      expect(v.check.options.some((o) => o.correct)).toBe(true);
+    }
+    expect(findVoltageLesson('TEN-03')?.diagramKind).toBe('three-phase');
+    expect(findStructureGuide('U1')?.family).toBe('U');
+  });
+
+  it('buscas por U1, N3, B1, CE1 e lei de ohm funcionam preservando ranking base', () => {
+    expect(searchDocs(SEED_DOCS, 'U1')[0]?.id).toBe('doc-str-u1');
+    expect(searchDocs(SEED_DOCS, 'N3')[0]?.id).toBe('doc-str-n3');
+    expect(searchDocs(SEED_DOCS, 'B1')[0]?.id).toBe('doc-str-b1');
+    expect(searchDocs(SEED_DOCS, 'CE1')[0]?.id).toBe('doc-str-ce1');
+    expect(searchDocs(SEED_DOCS, 'lei de ohm').length).toBeGreaterThan(0);
+    expect(searchDocs(SEED_DOCS, 'transformador')[0]?.id).toBe('doc-equip-transformador');
+    expect(searchDocs(SEED_DOCS, 'NT.00006')[0]?.id).toBe('doc-eqtl-nt00006');
   });
 });

@@ -2,21 +2,43 @@ import type { DocSummary } from '@energia/contracts';
 import {
   CATEGORIES,
   EQUATORIAL_GUIDES,
+  MATERIALS_CATALOG,
+  MATERIAL_GROUPS,
+  MT_STRUCTURE_GUIDES,
   SEED_DOCS,
+  STRUCTURE_FAMILIES,
+  VOLTAGE_LESSONS,
   findEquatorialGuide,
+  findMaterialGuide,
+  findStructureGuide,
+  findVoltageLesson,
   isEquatorialDocId,
+  isMaterialDocId,
+  isStructureDocId,
+  isVoltageDocId,
   searchDocs,
   type CategoryId,
   type EquatorialFieldPoint,
   type EquatorialGuide,
   type EquatorialQuickCheck,
   type KnowledgeDoc,
+  type MaterialGroup,
+  type MaterialGuide,
+  type StructureFamily,
+  type StructureGuide,
+  type VoltageLesson,
 } from '@energia/knowledge';
 import { DEMO_CONTENT_SEAL } from '@energia/shared';
 import { ApiClientError, api } from '../../../net/api';
 import { Modal, button, clearNode, el, toast } from '../dom';
 import { pixelIcon } from '../pixelIcons';
 import { shellState } from '../state';
+import {
+  renderGameStructurePreviewSvg,
+  renderMaterialSvg,
+  renderStructureBlueprintSvg,
+  renderVoltageDiagramSvg,
+} from '../technicalDrawings';
 
 export interface LibraryOptions {
   initialDocId?: string;
@@ -26,17 +48,10 @@ export interface LibraryOptions {
   onClose?: () => void;
 }
 
-type CollectionId = 'equatorial' | 'all' | 'read';
+type CollectionId = 'estruturas' | 'materiais' | 'tensao' | 'equatorial' | 'all' | 'read';
 type ReaderTab = 'resumo' | 'pontos' | 'jogo' | 'checagem';
 
 const READ_STORAGE_KEY = 'energia.library.read.v1';
-
-const READER_TABS: { id: ReaderTab; label: string }[] = [
-  { id: 'resumo', label: 'Resumo' },
-  { id: 'pontos', label: 'Pontos-Chave' },
-  { id: 'jogo', label: 'No Jogo' },
-  { id: 'checagem', label: 'Checagem' },
-];
 
 const CATEGORY_REGION_HINTS: Record<CategoryId, string> = {
   redes: 'Região 2 · Rede de Distribuição',
@@ -97,10 +112,19 @@ function categoryLabel(id: CategoryId): string {
   return CATEGORIES.find((c) => c.id === id)?.label ?? id;
 }
 
-function docBadge(doc: DocSummary, guide?: EquatorialGuide): { label: string; tone: 'nt' | 'et' | 'game' } {
-  if (guide) {
-    const shortCode = guide.code.replace(/\.EQTL$/i, '');
-    return { label: shortCode, tone: guide.kind === 'NT' ? 'nt' : 'et' };
+function docBadge(
+  doc: DocSummary,
+  eqGuide?: EquatorialGuide,
+  strGuide?: StructureGuide,
+  matGuide?: MaterialGuide,
+  voltLesson?: VoltageLesson,
+): { label: string; tone: 'nt' | 'et' | 'game' } {
+  if (strGuide) return { label: strGuide.code, tone: 'nt' };
+  if (matGuide) return { label: 'PEÇA', tone: 'et' };
+  if (voltLesson) return { label: voltLesson.code, tone: 'et' };
+  if (eqGuide) {
+    const shortCode = eqGuide.code.replace(/\.EQTL$/i, '');
+    return { label: shortCode, tone: eqGuide.kind === 'NT' ? 'nt' : 'et' };
   }
   return { label: categoryLabel(doc.category), tone: 'game' };
 }
@@ -148,12 +172,64 @@ function deriveGenericCheck(doc: KnowledgeDoc): EquatorialQuickCheck {
   };
 }
 
-/** Codex Técnico do ENERGIA WORLD: busca instantânea, abas interativas e normas da Equatorial Energia. */
+function inferCollectionForDoc(docId?: string, initialCategory?: CategoryId): CollectionId {
+  if (docId) {
+    if (isStructureDocId(docId)) return 'estruturas';
+    if (isMaterialDocId(docId)) return 'materiais';
+    if (isVoltageDocId(docId)) return 'tensao';
+    if (isEquatorialDocId(docId)) return 'equatorial';
+    return 'all';
+  }
+  if (initialCategory === 'estruturas') return 'estruturas';
+  if (initialCategory === 'materiais') return 'materiais';
+  if (initialCategory === 'eletrotecnica') return 'tensao';
+  if (initialCategory) return 'all';
+  return 'estruturas';
+}
+
+function getTabsForDoc(
+  strGuide?: StructureGuide,
+  matGuide?: MaterialGuide,
+  voltLesson?: VoltageLesson,
+): { id: ReaderTab; label: string }[] {
+  if (strGuide) {
+    return [
+      { id: 'resumo', label: 'Prancha & Jogo' },
+      { id: 'pontos', label: 'Materiais' },
+      { id: 'jogo', label: 'Montagem' },
+      { id: 'checagem', label: 'Checagem' },
+    ];
+  }
+  if (matGuide) {
+    return [
+      { id: 'resumo', label: 'Desenho & Função' },
+      { id: 'pontos', label: 'Onde é Usado' },
+      { id: 'jogo', label: 'Inspeção' },
+      { id: 'checagem', label: 'Checagem' },
+    ];
+  }
+  if (voltLesson) {
+    return [
+      { id: 'resumo', label: 'Diagrama & Teoria' },
+      { id: 'pontos', label: 'Na Prática' },
+      { id: 'jogo', label: 'Segurança' },
+      { id: 'checagem', label: 'Checagem' },
+    ];
+  }
+  return [
+    { id: 'resumo', label: 'Resumo' },
+    { id: 'pontos', label: 'Pontos-Chave' },
+    { id: 'jogo', label: 'No Jogo' },
+    { id: 'checagem', label: 'Checagem' },
+  ];
+}
+
+/** Codex Técnico do ENERGIA WORLD: estruturas MT/BT, materiais com desenhos, tensão elétrica e normas Equatorial. */
 export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Modal {
   const modal = new Modal(root, {
     title: 'Biblioteca técnica',
-    eyebrow: 'Codex de campo · Equatorial & Acervo',
-    subtitle: 'Normas resumidas, pontos-chave de inspeção e checagem rápida para suas missões.',
+    eyebrow: 'Codex de campo · Estruturas, Materiais, Tensão & Normas',
+    subtitle: 'Desenhos técnicos, listas de materiais, guias de montagem, teoria de tensão elétrica e normas Equatorial.',
     wide: true,
     className: 'ew-modal--codex',
     autoFocus: 'close',
@@ -165,22 +241,33 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
   const checkedPoints = new Map<string, Set<number>>();
   const quizAnswers = new Map<string, number>();
 
-  let collection: CollectionId = options.initialDocId
-    ? isEquatorialDocId(options.initialDocId)
-      ? 'equatorial'
-      : 'all'
-    : options.initialCategory
-      ? 'all'
-      : 'equatorial';
-
+  let collection: CollectionId = inferCollectionForDoc(options.initialDocId, options.initialCategory);
   let category: CategoryId | null = options.initialCategory ?? null;
+  let structureFamily: StructureFamily | null = null;
+  let materialGroup: MaterialGroup | null = null;
   let query = '';
   let loading = false;
   let error: string | null = null;
   let allDocs: DocSummary[] = searchDocs(SEED_DOCS, '').map(toSummary);
+
+  const strOrder = new Map<string, number>(MT_STRUCTURE_GUIDES.map((s, i) => [s.docId, i]));
+
+  const docsInCollection = (docs: DocSummary[], col: CollectionId): DocSummary[] => {
+    if (col === 'estruturas') {
+      return docs
+        .filter((d) => isStructureDocId(d.id))
+        .sort((a, b) => (strOrder.get(a.id) ?? 999) - (strOrder.get(b.id) ?? 999));
+    }
+    if (col === 'materiais') return docs.filter((d) => isMaterialDocId(d.id));
+    if (col === 'tensao') return docs.filter((d) => isVoltageDocId(d.id));
+    if (col === 'equatorial') return docs.filter((d) => isEquatorialDocId(d.id));
+    if (col === 'read') return docs.filter((d) => readIds.has(d.id));
+    return docs;
+  };
+
   let selectedId: string | null =
     options.initialDocId ??
-    allDocs.find((d) => (collection === 'equatorial' ? isEquatorialDocId(d.id) : true))?.id ??
+    docsInCollection(allDocs, collection)[0]?.id ??
     SEED_DOCS[0]?.id ??
     null;
   let activeTab: ReaderTab = 'resumo';
@@ -206,9 +293,9 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
   const search = el('input', {
     class: 'ew-codex-search',
     type: 'search',
-    ariaLabel: 'Buscar normas, equipamentos ou palavras-chave',
+    ariaLabel: 'Buscar estruturas, materiais, tensão ou normas',
   }) as HTMLInputElement;
-  search.placeholder = 'Buscar norma (ex: NT.00006), tema ou material…';
+  search.placeholder = 'Buscar N1, U1, B3, CE1, isolador, lei de ohm ou NT.00006…';
   search.autocomplete = 'off';
 
   const clearBtn = el('button', {
@@ -226,22 +313,19 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
 
   const footNote = el('span', {
     class: 'ew-codex-foot-note',
-    text: 'Material educativo resumido — não substitui revisão oficial vigente das normas Equatorial nem habilitação técnica.',
+    text: 'Material educativo estruturado — execução em campo segue projeto aprovado, norma vigente e habilitação NR-10/NR-35.',
   });
   modal.footer.append(footNote, button('Fechar', () => modal.close(), { class: 'ew-btn--primary ew-btn--small' }));
 
   const updateMeter = () => {
     const eqTotal = EQUATORIAL_GUIDES.length;
     const eqDone = EQUATORIAL_GUIDES.filter((g) => readIds.has(g.docId)).length;
-    const pct = eqTotal ? Math.round((eqDone / eqTotal) * 100) : 0;
-    meterLabel.textContent = `EQTL ${eqDone}/${eqTotal} estudadas`;
+    const totalStudy =
+      MT_STRUCTURE_GUIDES.length + MATERIALS_CATALOG.length + VOLTAGE_LESSONS.length + EQUATORIAL_GUIDES.length;
+    const doneStudy = [...readIds].length;
+    const pct = totalStudy ? Math.min(100, Math.round((doneStudy / totalStudy) * 100)) : 0;
+    meterLabel.textContent = `${doneStudy} estudados · EQTL ${eqDone}/${eqTotal}`;
     meterFill.style.width = `${pct}%`;
-  };
-
-  const applyCollection = (docs: DocSummary[], col: CollectionId): DocSummary[] => {
-    if (col === 'equatorial') return docs.filter((d) => isEquatorialDocId(d.id));
-    if (col === 'read') return docs.filter((d) => readIds.has(d.id));
-    return docs;
   };
 
   const markAsRead = async (doc: KnowledgeDoc) => {
@@ -260,16 +344,28 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
       }
     }
 
+    const label =
+      findStructureGuide(doc.id)?.code ??
+      findMaterialGuide(doc.id)?.shortName ??
+      findVoltageLesson(doc.id)?.code ??
+      findEquatorialGuide(doc.id)?.code ??
+      doc.title;
     options.onDocRead?.(doc.id, doc.title);
-    toast(`Norma registrada como estudada: ${findEquatorialGuide(doc.id)?.code ?? doc.title}`, 'success');
+    toast(`Registrado como estudado: ${label}`, 'success');
     render();
   };
 
-  const selectDoc = async (docId: string) => {
+  const selectDoc = async (docId: string, initialTab: ReaderTab = 'resumo') => {
     selectedId = docId;
-    activeTab = 'resumo';
+    activeTab = initialTab;
     render();
-    if (shellState.authenticated && !isEquatorialDocId(docId)) {
+    if (
+      shellState.authenticated &&
+      !isEquatorialDocId(docId) &&
+      !isStructureDocId(docId) &&
+      !isMaterialDocId(docId) &&
+      !isVoltageDocId(docId)
+    ) {
       try {
         const fresh = await api.doc(docId);
         detailCache.set(docId, fresh);
@@ -280,13 +376,26 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     }
   };
 
+  const jumpToGuide = (docId: string, col: CollectionId, tab: ReaderTab = 'resumo') => {
+    collection = col;
+    category = null;
+    structureFamily = null;
+    materialGroup = null;
+    if (search.value.length > 0) {
+      search.value = '';
+      query = '';
+      allDocs = searchDocs(SEED_DOCS, '').map(toSummary);
+    }
+    void selectDoc(docId, tab);
+  };
+
   const load = async (value = query) => {
     query = value.trim();
     error = null;
     if (!shellState.authenticated) {
       allDocs = searchDocs(SEED_DOCS, query).map(toSummary);
       loading = false;
-      const visible = applyCollection(allDocs, collection);
+      const visible = query ? allDocs : docsInCollection(allDocs, collection);
       if (visible.length && !visible.some((d) => d.id === selectedId)) {
         selectedId = visible[0]!.id;
       }
@@ -305,17 +414,17 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     render();
   };
 
-  const renderBar = (unfilteredCollection: DocSummary[], filteredCount: number) => {
+  const renderBar = (filteredCount: number) => {
     clearNode(barHost);
-    const cols = el('div', { class: 'ew-codex-collections', role: 'group', ariaLabel: 'Coleções da biblioteca' });
+    const cols = el('div', { class: 'ew-codex-collections', role: 'group', ariaLabel: 'Módulos da biblioteca' });
 
-    const eqCount = allDocs.filter((d) => isEquatorialDocId(d.id)).length;
-    const readCount = allDocs.filter((d) => readIds.has(d.id)).length;
-
-    const defs: { id: CollectionId; label: string; icon: 'bolt' | 'book' | 'check'; count: number }[] = [
-      { id: 'equatorial', label: 'Normas Equatorial', icon: 'bolt', count: eqCount },
-      { id: 'all', label: 'Todo o Acervo', icon: 'book', count: allDocs.length },
-      { id: 'read', label: 'Estudados', icon: 'check', count: readCount },
+    const defs: { id: CollectionId; label: string; icon: 'bolt' | 'book' | 'check' | 'shop' | 'library' | 'list'; count: number }[] = [
+      { id: 'estruturas', label: 'Estruturas MT/BT', icon: 'library', count: MT_STRUCTURE_GUIDES.length },
+      { id: 'materiais', label: 'Materiais', icon: 'shop', count: MATERIALS_CATALOG.length },
+      { id: 'tensao', label: 'Tensão & Elétrica', icon: 'bolt', count: VOLTAGE_LESSONS.length },
+      { id: 'equatorial', label: 'Normas Equatorial', icon: 'book', count: EQUATORIAL_GUIDES.length },
+      { id: 'all', label: 'Acervo Geral', icon: 'list', count: SEED_DOCS.length },
+      { id: 'read', label: 'Estudados', icon: 'check', count: [...readIds].length },
     ];
 
     for (const def of defs) {
@@ -326,21 +435,31 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
         document.createTextNode(def.label),
         el('span', { class: 'ew-codex-col-count', text: String(def.count) }),
       );
-      btn.setAttribute('aria-pressed', String(collection === def.id));
+      btn.setAttribute('aria-pressed', String(!query && collection === def.id));
       btn.addEventListener('click', () => {
         collection = def.id;
         category = null;
-        const nextList = applyCollection(allDocs, collection);
+        structureFamily = null;
+        materialGroup = null;
+        if (search.value.length > 0) {
+          search.value = '';
+          query = '';
+          allDocs = searchDocs(SEED_DOCS, '').map(toSummary);
+        }
+        const nextList = docsInCollection(allDocs, collection);
         if (!nextList.some((d) => d.id === selectedId)) {
           selectedId = nextList[0]?.id ?? null;
         }
+        activeTab = 'resumo';
         render();
       });
       cols.append(btn);
     }
 
     clearBtn.hidden = search.value.length === 0;
-    countBadge.textContent = `${filteredCount} ${filteredCount === 1 ? 'item' : 'itens'}`;
+    countBadge.textContent = query
+      ? `${filteredCount} ${filteredCount === 1 ? 'resultado' : 'resultados'}`
+      : `${filteredCount} ${filteredCount === 1 ? 'item' : 'itens'}`;
 
     const searchWrap = el(
       'div',
@@ -351,11 +470,102 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     );
 
     barHost.append(cols, searchWrap, countBadge);
-    void unfilteredCollection;
+  };
+
+  const renderChecklistBlock = (
+    docId: string,
+    titleHint: string,
+    items: { title: string; detail: string }[],
+  ): HTMLElement => {
+    let checked = checkedPoints.get(docId);
+    if (!checked) {
+      checked = new Set<number>();
+      checkedPoints.set(docId, checked);
+    }
+    const bar = el(
+      'div',
+      { class: 'ew-codex-checklist-bar' },
+      el('span', { text: titleHint }),
+      el('strong', { text: `${checked.size}/${items.length} conferidos` }),
+    );
+    const grid = el('div', { class: 'ew-codex-field-grid' });
+    items.forEach((fp, idx) => {
+      const isDone = checked!.has(idx);
+      const card = el(
+        'button',
+        { class: 'ew-codex-field-card', type: 'button', dataset: { fieldPoint: String(idx) } },
+        el('span', { class: 'ew-codex-checkbox', text: isDone ? '✓' : '' }),
+        el('div', {}, el('h4', { text: fp.title }), el('p', { text: fp.detail })),
+      );
+      card.setAttribute('aria-pressed', String(isDone));
+      card.addEventListener('click', () => {
+        if (checked!.has(idx)) checked!.delete(idx);
+        else checked!.add(idx);
+        render();
+      });
+      grid.append(card);
+    });
+    return el('div', { class: 'ew-codex-checklist-wrap' }, bar, grid);
+  };
+
+  const renderQuizBlock = (doc: KnowledgeDoc, check: EquatorialQuickCheck, studied: boolean): HTMLElement => {
+    const chosenIdx = quizAnswers.get(doc.id);
+    const quizBox = el('div', { class: 'ew-codex-quiz-box' });
+    quizBox.append(
+      el('div', { class: 'ew-codex-hero-label', text: 'Checagem Rápida de Compreensão (Sem XP)' }),
+      el('p', { class: 'ew-codex-quiz-q', text: check.question }),
+    );
+
+    const choices = el('div', { class: 'ew-choice-list' });
+    check.options.forEach((opt, idx) => {
+      const b = el('button', { class: 'ew-choice', type: 'button', text: opt.text });
+      if (chosenIdx !== undefined) {
+        b.disabled = true;
+        if (chosenIdx === idx) {
+          b.style.borderColor = opt.correct ? 'var(--ew-green)' : 'var(--ew-red)';
+          b.style.background = opt.correct ? 'rgba(43,182,115,.14)' : 'rgba(229,72,77,.14)';
+        }
+      }
+      b.addEventListener('click', () => {
+        quizAnswers.set(doc.id, idx);
+        render();
+      });
+      choices.append(b);
+    });
+    quizBox.append(choices);
+
+    if (chosenIdx !== undefined && check.options[chosenIdx]) {
+      const chosen = check.options[chosenIdx]!;
+      const fb = el(
+        'div',
+        { class: chosen.correct ? 'ew-feedback' : 'ew-feedback ew-feedback--bad' },
+        el('strong', { text: chosen.correct ? 'Boa leitura!' : 'Atenção ao conceito' }),
+        el('p', { text: chosen.feedback }),
+      );
+      const actions = el('div', { class: 'ew-codex-links' });
+      actions.append(
+        button(
+          'Refazer checagem',
+          () => {
+            quizAnswers.delete(doc.id);
+            render();
+          },
+          { class: 'ew-btn--ghost ew-btn--small' },
+        ),
+      );
+      if (chosen.correct && !studied) {
+        actions.append(
+          button('✓ Marcar como estudada', () => void markAsRead(doc), { class: 'ew-btn--green ew-btn--small' }),
+        );
+      }
+      quizBox.append(fb, actions);
+    }
+
+    return quizBox;
   };
 
   const renderReader = (visibleDocs: DocSummary[]) => {
-    const reader = el('section', { class: 'ew-codex-reader', ariaLabel: 'Leitura da norma selecionada' });
+    const reader = el('section', { class: 'ew-codex-reader', ariaLabel: 'Leitura técnica selecionada' });
     const currentId = visibleDocs.some((d) => d.id === selectedId) ? selectedId : (visibleDocs[0]?.id ?? null);
     selectedId = currentId;
 
@@ -364,8 +574,8 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
         el('div', {
           class: 'ew-empty',
           text: collection === 'read'
-            ? 'Nenhuma norma marcada como estudada ainda. Abra uma norma da Equatorial e clique em "Marcar como estudada".'
-            : 'Nenhum documento corresponde ao filtro atual. Limpe a busca ou troque a categoria.',
+            ? 'Nenhum conteúdo marcado como estudado ainda. Abra qualquer estrutura, peça, lição ou norma e clique em "Marcar como estudada".'
+            : 'Nenhum conteúdo corresponde ao filtro atual. Limpe a busca ou troque o filtro.',
         }),
       );
       return reader;
@@ -375,34 +585,71 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     if (!doc) {
       reader.append(el('div', { class: 'ew-empty', text: 'Carregando documento técnico…' }));
       if (shellState.authenticated) {
-        void api.doc(currentId).then((loaded) => {
-          detailCache.set(currentId, loaded);
-          render();
-        }).catch(() => undefined);
+        void api
+          .doc(currentId)
+          .then((loaded) => {
+            detailCache.set(currentId, loaded);
+            render();
+          })
+          .catch(() => undefined);
       }
       return reader;
     }
 
-    const guide = findEquatorialGuide(doc.id);
+    const eqGuide = findEquatorialGuide(doc.id);
+    const strGuide = findStructureGuide(doc.id);
+    const matGuide = findMaterialGuide(doc.id);
+    const voltLesson = findVoltageLesson(doc.id);
     const studied = readIds.has(doc.id);
-    const badge = docBadge(toSummary(doc), guide);
-    const regionHint = guide?.regionHint ?? CATEGORY_REGION_HINTS[doc.category] ?? 'ENERGIA WORLD';
+    const badge = docBadge(toSummary(doc), eqGuide, strGuide, matGuide, voltLesson);
+    const regionHint =
+      strGuide?.regionHint ??
+      voltLesson?.regionHint ??
+      eqGuide?.regionHint ??
+      CATEGORY_REGION_HINTS[doc.category] ??
+      'ENERGIA WORLD';
 
     const docHead = el('header', { class: 'ew-codex-doc-head' });
     const meta = el('div', { class: 'ew-codex-doc-meta' });
     const tagsRow = el('div', { class: 'ew-codex-doc-tags' });
+    const codeLabel =
+      strGuide?.code ??
+      matGuide?.code ??
+      voltLesson?.code ??
+      eqGuide?.code ??
+      categoryLabel(doc.category).toUpperCase();
+
     tagsRow.append(
-      el('span', { class: 'ew-codex-code', text: guide ? guide.code : categoryLabel(doc.category).toUpperCase() }),
+      el('span', { class: 'ew-codex-code', text: codeLabel }),
       el('span', { class: 'ew-codex-region-chip', text: regionHint }),
     );
-    if (guide) {
-      tagsRow.append(el('span', { class: `ew-codex-badge ew-codex-badge--${badge.tone}`, text: guide.kind === 'NT' ? 'Norma Técnica' : 'Especificação Técnica' }));
+    if (strGuide) {
+      tagsRow.append(el('span', { class: 'ew-codex-badge ew-codex-badge--nt', text: strGuide.familyLabel }));
+    } else if (matGuide) {
+      const grpLabel = MATERIAL_GROUPS.find((g) => g.id === matGuide.group)?.label ?? matGuide.group;
+      tagsRow.append(el('span', { class: 'ew-codex-badge ew-codex-badge--et', text: grpLabel }));
+    } else if (voltLesson) {
+      tagsRow.append(el('span', { class: 'ew-codex-badge ew-codex-badge--et', text: 'Eletrotécnica Aplicada' }));
+    } else if (eqGuide) {
+      tagsRow.append(
+        el('span', {
+          class: `ew-codex-badge ew-codex-badge--${badge.tone}`,
+          text: eqGuide.kind === 'NT' ? 'Norma Técnica' : 'Especificação Técnica',
+        }),
+      );
     }
+
+    const headingTitle = strGuide?.title ?? matGuide?.name ?? voltLesson?.title ?? eqGuide?.shortTitle ?? doc.title;
+    const subScope =
+      strGuide?.role ??
+      matGuide?.summary ??
+      voltLesson?.subtitle ??
+      (eqGuide ? `${eqGuide.scope} · ${categoryLabel(doc.category)}` : doc.summary);
 
     meta.append(
       tagsRow,
-      el('h3', { class: 'ew-codex-doc-title', text: guide ? guide.shortTitle : doc.title }),
-      el('p', { class: 'ew-codex-doc-scope', text: guide ? `${guide.scope} · ${categoryLabel(doc.category)}` : doc.summary }),
+      el('h3', { class: 'ew-codex-doc-title', text: headingTitle }),
+      el('p', { class: 'ew-codex-doc-scope', text: subScope }),
     );
 
     const studyBtn = button(
@@ -412,8 +659,11 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     );
     docHead.append(meta, studyBtn);
 
-    const tabs = el('div', { class: 'ew-codex-tabs', role: 'tablist', ariaLabel: 'Seções do documento' });
-    for (const tab of READER_TABS) {
+    const tabDefs = getTabsForDoc(strGuide, matGuide, voltLesson);
+    if (!tabDefs.some((t) => t.id === activeTab)) activeTab = 'resumo';
+
+    const tabs = el('div', { class: 'ew-codex-tabs', role: 'tablist', ariaLabel: 'Seções do conteúdo técnico' });
+    for (const tab of tabDefs) {
       const tb = el('button', {
         class: 'ew-codex-tab',
         type: 'button',
@@ -430,177 +680,313 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     }
 
     const stage = el('div', { class: 'ew-codex-stage', role: 'tabpanel' });
-    const paragraphs = cleanBodyParagraphs(doc.body);
 
-    if (activeTab === 'resumo') {
-      const hero = el(
-        'div',
-        { class: 'ew-codex-hero' },
-        el('div', { class: 'ew-codex-hero-label', text: guide ? `Resumo Executivo · ${guide.code}` : 'Resumo Conceitual' }),
-        el('p', { text: doc.summary }),
-      );
+    // ===================== 1. LEITOR DE ESTRUTURAS MT/BT =====================
+    if (strGuide) {
+      if (activeTab === 'resumo') {
+        const visualGrid = el('div', { class: 'ew-codex-visual-grid' });
+        const bpWrap = el(
+          'div',
+          { class: 'ew-codex-blueprint' },
+          renderStructureBlueprintSvg(strGuide),
+          el('p', {
+            class: 'ew-codex-visual-cap',
+            text: 'Prancha esquemática com balões numerados correspondentes à aba Materiais.',
+          }),
+        );
+        const gameWrap = el(
+          'div',
+          { class: 'ew-codex-game-preview' },
+          renderGameStructurePreviewSvg(strGuide),
+          el('div', { class: 'ew-codex-game-caption' }, el('strong', { text: 'Como reconhecer no mapa:' }), el('p', { text: strGuide.gameVisual })),
+        );
+        visualGrid.append(bpWrap, gameWrap);
 
-      const specs = el(
-        'div',
-        { class: 'ew-codex-specs' },
-        el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Código / Categoria' }), el('strong', { text: guide ? `${guide.code} (${categoryLabel(doc.category)})` : categoryLabel(doc.category) })),
-        el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Escopo de Aplicação' }), el('strong', { text: guide?.scope ?? 'Material educativo da plataforma' })),
-        el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Onde ver no jogo' }), el('strong', { text: regionHint })),
-        el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Origem do Conteúdo' }), el('strong', { text: guide ? 'Grupo Equatorial Energia (Resumo Público)' : 'Acervo Demonstrativo ENERGIA WORLD' })),
-      );
+        const hero = el(
+          'div',
+          { class: 'ew-codex-hero' },
+          el('div', { class: 'ew-codex-hero-label', text: `Função Técnica · ${strGuide.code}` }),
+          el('p', { text: strGuide.summary }),
+        );
 
-      const points = guide ? guide.highlights : paragraphs;
-      const list = el('div', { class: 'ew-codex-highlights' });
-      points.forEach((pt, idx) => {
-        list.append(
+        const specs = el(
+          'div',
+          { class: 'ew-codex-specs' },
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Classe de Tensão' }), el('strong', { text: strGuide.voltageClass })),
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Quando Utilizar' }), el('strong', { text: strGuide.whenToUse })),
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Esforço Mecânico' }), el('strong', { text: strGuide.mechanicalEffort })),
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Norma Base' }), el('strong', { text: strGuide.normRef })),
+        );
+        stage.append(visualGrid, hero, specs);
+      } else if (activeTab === 'pontos') {
+        stage.append(
           el(
             'div',
-            { class: 'ew-codex-highlight' },
-            el('span', { class: 'ew-codex-num', text: String(idx + 1).padStart(2, '0') }),
-            el('p', { text: pt }),
+            { class: 'ew-codex-hero' },
+            el('div', { class: 'ew-codex-hero-label', text: `Lista de Materiais & Desenho das Peças · ${strGuide.code}` }),
+            el('p', { text: 'Cada balão numérico na prancha técnica identifica o componente abaixo. Toque em "Ver peça" para abrir o catálogo detalhado do material.' }),
           ),
         );
-      });
 
-      stage.append(hero, specs, list);
-    } else if (activeTab === 'pontos') {
-      const fieldPoints = guide ? guide.fieldPoints : deriveGenericFieldPoints(doc, paragraphs);
-      let checked = checkedPoints.get(doc.id);
-      if (!checked) {
-        checked = new Set<number>();
-        checkedPoints.set(doc.id, checked);
-      }
-
-      const bar = el(
-        'div',
-        { class: 'ew-codex-checklist-bar' },
-        el('span', { text: 'Toque nos cartões para revisar os pontos-chave desta referência:' }),
-        el('strong', { text: `${checked.size}/${fieldPoints.length} conferidos` }),
-      );
-
-      const grid = el('div', { class: 'ew-codex-field-grid' });
-      fieldPoints.forEach((fp, idx) => {
-        const isDone = checked!.has(idx);
-        const card = el(
-          'button',
-          { class: 'ew-codex-field-card', type: 'button', dataset: { fieldPoint: String(idx) } },
-          el('span', { class: 'ew-codex-checkbox', text: isDone ? '✓' : '' }),
-          el('div', {}, el('h4', { text: fp.title }), el('p', { text: fp.detail })),
+        const matGrid = el('div', { class: 'ew-codex-mat-grid' });
+        for (const item of strGuide.materials) {
+          const mat = findMaterialGuide(item.materialId);
+          if (!mat) continue;
+          const card = el('div', { class: 'ew-codex-mat-card' });
+          const thumb = el('div', { class: 'ew-codex-mat-thumb' }, renderMaterialSvg(mat.drawingKind, 'thumb'));
+          const info = el('div', { class: 'ew-codex-mat-info' });
+          info.append(
+            el(
+              'div',
+              { class: 'ew-codex-mat-top' },
+              el('span', { class: 'ew-codex-num', text: String(item.calloutNum).padStart(2, '0') }),
+              el('strong', { text: mat.shortName }),
+              el('span', { class: 'ew-codex-qty-pill', text: item.qtyHint }),
+            ),
+            el('p', { text: item.roleInStructure }),
+            el(
+              'div',
+              { class: 'ew-codex-mat-foot' },
+              el('span', { class: 'ew-code', text: mat.code }),
+              button('Ver peça →', () => jumpToGuide(mat.docId, 'materiais'), { class: 'ew-codex-link-btn' }),
+            ),
+          );
+          card.append(thumb, info);
+          matGrid.append(card);
+        }
+        stage.append(matGrid);
+      } else if (activeTab === 'jogo') {
+        stage.append(
+          el(
+            'div',
+            { class: 'ew-codex-hero' },
+            el('div', { class: 'ew-codex-hero-label', text: `Sequência Didática de Montagem · ${strGuide.code}` }),
+            el('p', { text: 'Ordem lógica de montagem da estrutura para compreensão de projeto e inspeção (em campo real seguir ordem de serviço e procedimentos autorizados).' }),
+          ),
         );
-        card.setAttribute('aria-pressed', String(isDone));
-        card.addEventListener('click', () => {
-          if (checked!.has(idx)) checked!.delete(idx);
-          else checked!.add(idx);
-          render();
-        });
-        grid.append(card);
-      });
 
-      stage.append(bar, grid);
-    } else if (activeTab === 'jogo') {
-      const mapCard = el(
-        'div',
-        { class: 'ew-codex-hero' },
-        el('div', { class: 'ew-codex-hero-label', text: 'Conexão com o Mapa do ENERGIA WORLD' }),
-        el('p', { text: `Explore ${regionHint} para observar estruturas, materiais ou procedimentos ligados a este tema.` }),
-      );
-      stage.append(mapCard);
+        const stepsWrap = el('div', { class: 'ew-codex-highlights' });
+        for (const st of strGuide.assemblySteps) {
+          const content = el(
+            'div',
+            { class: 'ew-codex-step-body' },
+            el('h4', { text: st.title }),
+            el('p', { text: st.detail }),
+          );
+          if (st.safetyNote) {
+            content.append(el('div', { class: 'ew-codex-safety-pill', text: `⚠ Segurança: ${st.safetyNote}` }));
+          }
+          stepsWrap.append(
+            el(
+              'div',
+              { class: 'ew-codex-assembly-step' },
+              el('span', { class: 'ew-codex-num', text: String(st.step).padStart(2, '0') }),
+              content,
+            ),
+          );
+        }
+        stage.append(
+          stepsWrap,
+          renderChecklistBlock(doc.id, 'Conferência final de inspeção em campo:', strGuide.fieldInspection),
+        );
+      } else {
+        stage.append(renderQuizBlock(doc, strGuide.check, studied));
+      }
+    }
 
-      const specs = el('div', { class: 'ew-codex-specs' });
-      specs.append(
-        el(
+    // ===================== 2. LEITOR DE MATERIAIS =====================
+    else if (matGuide) {
+      if (activeTab === 'resumo') {
+        const matHero = el(
           'div',
-          { class: 'ew-codex-spec' },
-          el('span', { text: 'Materiais Relacionados' }),
-          el('strong', { text: doc.relatedMaterials.length ? doc.relatedMaterials.join(' · ') : 'Consulta conceitual geral' }),
-        ),
-        el(
-          'div',
-          { class: 'ew-codex-spec' },
-          el('span', { text: 'Missões Vinculadas' }),
-          el('strong', { text: doc.relatedMissions.length ? doc.relatedMissions.map((m) => m.replace(/-/g, ' ')).join(' · ') : 'Exploração livre' }),
-        ),
-      );
-      stage.append(specs);
+          { class: 'ew-codex-mat-stage' },
+          el('div', { class: 'ew-codex-mat-drawing-box' }, renderMaterialSvg(matGuide.drawingKind, 'large')),
+          el(
+            'div',
+            { class: 'ew-codex-hero' },
+            el('div', { class: 'ew-codex-hero-label', text: `Função do Material · ${matGuide.code}` }),
+            el('p', { text: matGuide.functionDesc }),
+          ),
+        );
 
-      const refIds = (guide?.relatedDocs ?? []).filter((id) => detailCache.has(id) && id !== doc.id);
-      if (refIds.length) {
-        const linksBox = el('div', { class: 'ew-card' }, el('h3', { text: 'Documentos conectados para comparar' }));
+        const specs = el('div', { class: 'ew-codex-specs' });
+        for (const sp of matGuide.technicalSpecs) {
+          specs.append(el('div', { class: 'ew-codex-spec' }, el('span', { text: sp.label }), el('strong', { text: sp.value })));
+        }
+
+        const gameBox = el(
+          'div',
+          { class: 'ew-codex-highlight' },
+          el('span', { class: 'ew-codex-num', text: 'JOGO' }),
+          el('p', { text: matGuide.gameRepresentation }),
+        );
+        stage.append(matHero, specs, gameBox);
+      } else if (activeTab === 'pontos') {
+        stage.append(
+          el(
+            'div',
+            { class: 'ew-codex-hero' },
+            el('div', { class: 'ew-codex-hero-label', text: 'Estruturas que utilizam este material' }),
+            el('p', { text: 'Toque em qualquer código abaixo para abrir a prancha técnica da estrutura e ver onde esta peça se encaixa.' }),
+          ),
+        );
+        const linksBox = el('div', { class: 'ew-card' }, el('h3', { text: `Aplicação direta em ${matGuide.whereUsed.length} estrutura(s)` }));
         const linksRow = el('div', { class: 'ew-codex-links' });
-        for (const refId of refIds) {
-          const targetDoc = detailCache.get(refId)!;
-          const targetGuide = findEquatorialGuide(refId);
-          const label = targetGuide ? `${targetGuide.code} · ${targetGuide.shortTitle}` : targetDoc.title;
-          const btn = el('button', { class: 'ew-codex-link-btn', type: 'button', text: `↗ ${label}` });
-          btn.addEventListener('click', () => {
-            collection = isEquatorialDocId(refId) ? 'equatorial' : 'all';
-            category = null;
-            void selectDoc(refId);
-          });
-          linksRow.append(btn);
+        for (const code of matGuide.whereUsed) {
+          const target = findStructureGuide(code);
+          if (!target) continue;
+          linksRow.append(
+            el(
+              'button',
+              { class: 'ew-codex-link-btn', type: 'button', text: `↗ ${target.shortTitle}` },
+            ),
+          );
+          const btn = linksRow.lastElementChild as HTMLButtonElement;
+          btn.addEventListener('click', () => jumpToGuide(target.docId, 'estruturas'));
         }
         linksBox.append(linksRow);
         stage.append(linksBox);
+      } else if (activeTab === 'jogo') {
+        stage.append(
+          renderChecklistBlock(doc.id, 'Checklist de conferência no almoxarifado e antes da montagem:', matGuide.inspectionChecklist),
+        );
+      } else {
+        stage.append(renderQuizBlock(doc, matGuide.check, studied));
       }
+    }
 
-      if (doc.tags.length) {
-        const tagCard = el('div', { class: 'ew-card' }, el('h3', { text: 'Etiquetas de busca rápida' }));
-        const tagRow = el('div', { class: 'ew-doc-tags' });
-        for (const t of doc.tags) tagRow.append(el('span', { class: 'ew-tag', text: t }));
-        tagCard.append(tagRow);
-        stage.append(tagCard);
-      }
-    } else {
-      const check = guide ? guide.check : deriveGenericCheck(doc);
-      const chosenIdx = quizAnswers.get(doc.id);
-      const quizBox = el('div', { class: 'ew-codex-quiz-box' });
-      quizBox.append(
-        el('div', { class: 'ew-codex-hero-label', text: 'Checagem Rápida de Compreensão (Sem XP)' }),
-        el('p', { class: 'ew-codex-quiz-q', text: check.question }),
-      );
-
-      const choices = el('div', { class: 'ew-choice-list' });
-      check.options.forEach((opt, idx) => {
-        const b = el('button', { class: 'ew-choice', type: 'button', text: opt.text });
-        if (chosenIdx !== undefined) {
-          b.disabled = true;
-          if (chosenIdx === idx) {
-            b.style.borderColor = opt.correct ? 'var(--ew-green)' : 'var(--ew-red)';
-            b.style.background = opt.correct ? 'rgba(43,182,115,.14)' : 'rgba(229,72,77,.14)';
-          }
-        }
-        b.addEventListener('click', () => {
-          quizAnswers.set(doc.id, idx);
-          render();
-        });
-        choices.append(b);
-      });
-      quizBox.append(choices);
-
-      if (chosenIdx !== undefined && check.options[chosenIdx]) {
-        const chosen = check.options[chosenIdx]!;
-        const fb = el(
+    // ===================== 3. LEITOR DE TENSÃO & ELETROTÉCNICA =====================
+    else if (voltLesson) {
+      if (activeTab === 'resumo') {
+        const diagramBox = el(
           'div',
-          { class: chosen.correct ? 'ew-feedback' : 'ew-feedback ew-feedback--bad' },
-          el('strong', { text: chosen.correct ? 'Boa leitura!' : 'Atenção ao conceito' }),
-          el('p', { text: chosen.feedback }),
+          { class: 'ew-codex-voltage-diagram' },
+          renderVoltageDiagramSvg(voltLesson.diagramKind),
         );
-        const actions = el('div', { class: 'ew-codex-links' });
-        actions.append(
-          button('Refazer checagem', () => {
-            quizAnswers.delete(doc.id);
-            render();
-          }, { class: 'ew-btn--ghost ew-btn--small' }),
+        const hero = el(
+          'div',
+          { class: 'ew-codex-hero' },
+          el('div', { class: 'ew-codex-hero-label', text: `${voltLesson.code} · Visão Geral` }),
+          el('p', { text: voltLesson.summary }),
         );
-        if (chosen.correct && !studied) {
-          actions.append(
-            button('✓ Marcar norma como estudada', () => void markAsRead(doc), { class: 'ew-btn--green ew-btn--small' }),
-          );
-        }
-        quizBox.append(fb, actions);
-      }
 
-      stage.append(quizBox);
+        const conceptsWrap = el('div', { class: 'ew-codex-highlights' });
+        voltLesson.concepts.forEach((c, idx) => {
+          const body = el('div', { class: 'ew-codex-step-body' });
+          const titleRow = el('div', { class: 'ew-codex-concept-head' }, el('h4', { text: c.term }));
+          if (c.formula) titleRow.append(el('span', { class: 'ew-codex-formula', text: c.formula }));
+          body.append(titleRow, el('p', { text: c.explanation }));
+          conceptsWrap.append(
+            el(
+              'div',
+              { class: 'ew-codex-assembly-step' },
+              el('span', { class: 'ew-codex-num', text: String(idx + 1).padStart(2, '0') }),
+              body,
+            ),
+          );
+        });
+        stage.append(diagramBox, hero, conceptsWrap);
+      } else if (activeTab === 'pontos') {
+        stage.append(
+          el(
+            'div',
+            { class: 'ew-codex-hero' },
+            el('div', { class: 'ew-codex-hero-label', text: 'Aplicação Real nas Redes de Distribuição' }),
+            el('p', { text: 'Veja como esse conceito elétrico explica o comportamento diário dos alimentadores, transformadores e cabos.' }),
+          ),
+        );
+        const exList = el('div', { class: 'ew-codex-highlights' });
+        voltLesson.practicalExamples.forEach((ex, idx) => {
+          exList.append(
+            el(
+              'div',
+              { class: 'ew-codex-assembly-step' },
+              el('span', { class: 'ew-codex-num', text: `EX${idx + 1}` }),
+              el('div', { class: 'ew-codex-step-body' }, el('h4', { text: ex.title }), el('p', { text: ex.scenario })),
+            ),
+          );
+        });
+        stage.append(exList);
+      } else if (activeTab === 'jogo') {
+        stage.append(
+          renderChecklistBlock(doc.id, 'Pontos críticos de segurança ligados a esta grandeza elétrica:', voltLesson.safetyChecklist),
+        );
+      } else {
+        stage.append(renderQuizBlock(doc, voltLesson.check, studied));
+      }
+    }
+
+    // ===================== 4. LEITOR EQUATORIAL & ACERVO GERAL =====================
+    else {
+      const paragraphs = cleanBodyParagraphs(doc.body);
+      if (activeTab === 'resumo') {
+        const hero = el(
+          'div',
+          { class: 'ew-codex-hero' },
+          el('div', { class: 'ew-codex-hero-label', text: eqGuide ? `Resumo Executivo · ${eqGuide.code}` : 'Resumo Conceitual' }),
+          el('p', { text: doc.summary }),
+        );
+
+        const specs = el(
+          'div',
+          { class: 'ew-codex-specs' },
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Código / Categoria' }), el('strong', { text: eqGuide ? `${eqGuide.code} (${categoryLabel(doc.category)})` : categoryLabel(doc.category) })),
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Escopo de Aplicação' }), el('strong', { text: eqGuide?.scope ?? 'Material educativo da plataforma' })),
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Onde ver no jogo' }), el('strong', { text: regionHint })),
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Origem do Conteúdo' }), el('strong', { text: eqGuide ? 'Grupo Equatorial Energia (Resumo Público)' : 'Acervo Demonstrativo ENERGIA WORLD' })),
+        );
+
+        const points = eqGuide ? eqGuide.highlights : paragraphs;
+        const list = el('div', { class: 'ew-codex-highlights' });
+        points.forEach((pt, idx) => {
+          list.append(
+            el(
+              'div',
+              { class: 'ew-codex-highlight' },
+              el('span', { class: 'ew-codex-num', text: String(idx + 1).padStart(2, '0') }),
+              el('p', { text: pt }),
+            ),
+          );
+        });
+        stage.append(hero, specs, list);
+      } else if (activeTab === 'pontos') {
+        const fieldPoints = eqGuide ? eqGuide.fieldPoints : deriveGenericFieldPoints(doc, paragraphs);
+        stage.append(renderChecklistBlock(doc.id, 'Toque nos cartões para revisar os pontos-chave desta referência:', fieldPoints));
+      } else if (activeTab === 'jogo') {
+        const mapCard = el(
+          'div',
+          { class: 'ew-codex-hero' },
+          el('div', { class: 'ew-codex-hero-label', text: 'Conexão com o Mapa do ENERGIA WORLD' }),
+          el('p', { text: `Explore ${regionHint} para observar estruturas, materiais ou procedimentos ligados a este tema.` }),
+        );
+        stage.append(mapCard);
+
+        const specs = el('div', { class: 'ew-codex-specs' });
+        specs.append(
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Materiais Relacionados' }), el('strong', { text: doc.relatedMaterials.length ? doc.relatedMaterials.join(' · ') : 'Consulta conceitual geral' })),
+          el('div', { class: 'ew-codex-spec' }, el('span', { text: 'Missões Vinculadas' }), el('strong', { text: doc.relatedMissions.length ? doc.relatedMissions.map((m) => m.replace(/-/g, ' ')).join(' · ') : 'Exploração livre' })),
+        );
+        stage.append(specs);
+
+        const refIds = (eqGuide?.relatedDocs ?? []).filter((id) => detailCache.has(id) && id !== doc.id);
+        if (refIds.length) {
+          const linksBox = el('div', { class: 'ew-card' }, el('h3', { text: 'Documentos conectados para comparar' }));
+          const linksRow = el('div', { class: 'ew-codex-links' });
+          for (const refId of refIds) {
+            const targetDoc = detailCache.get(refId)!;
+            const targetGuide = findEquatorialGuide(refId);
+            const label = targetGuide ? `${targetGuide.code} · ${targetGuide.shortTitle}` : targetDoc.title;
+            const btn = el('button', { class: 'ew-codex-link-btn', type: 'button', text: `↗ ${label}` });
+            btn.addEventListener('click', () => jumpToGuide(refId, isEquatorialDocId(refId) ? 'equatorial' : 'all'));
+            linksRow.append(btn);
+          }
+          linksBox.append(linksRow);
+          stage.append(linksBox);
+        }
+      } else {
+        const check = eqGuide ? eqGuide.check : deriveGenericCheck(doc);
+        stage.append(renderQuizBlock(doc, check, studied));
+      }
     }
 
     stage.append(
@@ -608,7 +994,7 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
         'footer',
         { class: 'ew-codex-source' },
         el('strong', { text: 'Referência: ' }),
-        document.createTextNode(doc.source),
+        document.createTextNode(strGuide?.source ?? matGuide?.source ?? voltLesson?.source ?? doc.source),
       ),
     );
 
@@ -618,39 +1004,106 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
 
   const render = () => {
     updateMeter();
-    const collectionDocs = applyCollection(allDocs, collection);
-    const visibleDocs = category ? collectionDocs.filter((d) => d.category === category) : collectionDocs;
 
-    renderBar(collectionDocs, visibleDocs.length);
-    clearNode(bodyHost);
+    // Quando há texto de busca, pesquisa em TODO o acervo; senão filtra pela coleção ativa.
+    const collectionDocs = query ? allDocs : docsInCollection(allDocs, collection);
+    let visibleDocs = collectionDocs;
 
-    // Coluna esquerda: chips de categoria + lista de normas/documentos.
-    const shelf = el('aside', { class: 'ew-codex-shelf', ariaLabel: 'Índice de documentos' });
-    const catsWrap = el('div', { class: 'ew-codex-cats', role: 'group', ariaLabel: 'Filtrar por categoria' });
-
-    const countByCat = new Map<CategoryId, number>();
-    for (const d of collectionDocs) {
-      countByCat.set(d.category as CategoryId, (countByCat.get(d.category as CategoryId) ?? 0) + 1);
+    if (!query) {
+      if (collection === 'estruturas' && structureFamily) {
+        visibleDocs = collectionDocs.filter((d) => findStructureGuide(d.id)?.family === structureFamily);
+      } else if (collection === 'materiais' && materialGroup) {
+        visibleDocs = collectionDocs.filter((d) => findMaterialGuide(d.id)?.group === materialGroup);
+      } else if ((collection === 'equatorial' || collection === 'all' || collection === 'read') && category) {
+        visibleDocs = collectionDocs.filter((d) => d.category === category);
+      }
+    } else if (category) {
+      visibleDocs = collectionDocs.filter((d) => d.category === category);
     }
 
-    const allChip = el('button', { class: 'ew-codex-chip', type: 'button', text: `Todas (${collectionDocs.length})` });
-    allChip.setAttribute('aria-pressed', String(category === null));
-    allChip.addEventListener('click', () => {
-      category = null;
-      render();
-    });
-    catsWrap.append(allChip);
+    renderBar(visibleDocs.length);
+    clearNode(bodyHost);
 
-    for (const cat of CATEGORIES) {
-      const n = countByCat.get(cat.id) ?? 0;
-      if (n === 0 && category !== cat.id) continue;
-      const chip = el('button', { class: 'ew-codex-chip', type: 'button', text: `${cat.label} (${n})` });
-      chip.setAttribute('aria-pressed', String(category === cat.id));
-      chip.addEventListener('click', () => {
-        category = category === cat.id ? null : cat.id;
+    // Coluna esquerda: sub-filtros do módulo + lista de cards.
+    const shelf = el('aside', { class: 'ew-codex-shelf', ariaLabel: 'Índice de estudos' });
+    const catsWrap = el('div', { class: 'ew-codex-cats', role: 'group', ariaLabel: 'Filtrar subgrupo' });
+
+    if (!query && collection === 'estruturas') {
+      const allChip = el('button', { class: 'ew-codex-chip', type: 'button', text: `Todas (${collectionDocs.length})` });
+      allChip.setAttribute('aria-pressed', String(structureFamily === null));
+      allChip.addEventListener('click', () => {
+        structureFamily = null;
         render();
       });
-      catsWrap.append(chip);
+      catsWrap.append(allChip);
+
+      for (const fam of STRUCTURE_FAMILIES) {
+        const n = collectionDocs.filter((d) => findStructureGuide(d.id)?.family === fam.id).length;
+        const chip = el('button', {
+          class: 'ew-codex-chip',
+          type: 'button',
+          text: `${fam.shortLabel} (${n})`,
+          dataset: { family: fam.id },
+        });
+        chip.setAttribute('aria-pressed', String(structureFamily === fam.id));
+        chip.addEventListener('click', () => {
+          structureFamily = structureFamily === fam.id ? null : fam.id;
+          render();
+        });
+        catsWrap.append(chip);
+      }
+    } else if (!query && collection === 'materiais') {
+      const allChip = el('button', { class: 'ew-codex-chip', type: 'button', text: `Todos (${collectionDocs.length})` });
+      allChip.setAttribute('aria-pressed', String(materialGroup === null));
+      allChip.addEventListener('click', () => {
+        materialGroup = null;
+        render();
+      });
+      catsWrap.append(allChip);
+
+      for (const grp of MATERIAL_GROUPS) {
+        const n = collectionDocs.filter((d) => findMaterialGuide(d.id)?.group === grp.id).length;
+        const chip = el('button', {
+          class: 'ew-codex-chip',
+          type: 'button',
+          text: `${grp.label} (${n})`,
+          dataset: { group: grp.id },
+        });
+        chip.setAttribute('aria-pressed', String(materialGroup === grp.id));
+        chip.addEventListener('click', () => {
+          materialGroup = materialGroup === grp.id ? null : grp.id;
+          render();
+        });
+        catsWrap.append(chip);
+      }
+    } else if (!query && collection === 'tensao') {
+      catsWrap.append(
+        el('span', { class: 'ew-codex-chip-note', text: 'Trilha sequencial: do básico (Ohm) à NR-10 (Zonas de Risco).' }),
+      );
+    } else {
+      const countByCat = new Map<CategoryId, number>();
+      for (const d of collectionDocs) {
+        countByCat.set(d.category as CategoryId, (countByCat.get(d.category as CategoryId) ?? 0) + 1);
+      }
+      const allChip = el('button', { class: 'ew-codex-chip', type: 'button', text: `Todas (${collectionDocs.length})` });
+      allChip.setAttribute('aria-pressed', String(category === null));
+      allChip.addEventListener('click', () => {
+        category = null;
+        render();
+      });
+      catsWrap.append(allChip);
+
+      for (const cat of CATEGORIES) {
+        const n = countByCat.get(cat.id) ?? 0;
+        if (n === 0 && category !== cat.id) continue;
+        const chip = el('button', { class: 'ew-codex-chip', type: 'button', text: `${cat.label} (${n})` });
+        chip.setAttribute('aria-pressed', String(category === cat.id));
+        chip.addEventListener('click', () => {
+          category = category === cat.id ? null : cat.id;
+          render();
+        });
+        catsWrap.append(chip);
+      }
     }
 
     const list = el('div', { class: 'ew-codex-list' });
@@ -662,21 +1115,46 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
       list.append(el('p', { class: 'ew-empty', text: 'Nenhum título encontrado para esse filtro.' }));
     } else {
       for (const doc of visibleDocs) {
-        const guide = findEquatorialGuide(doc.id);
-        const badge = docBadge(doc, guide);
+        const eqGuide = findEquatorialGuide(doc.id);
+        const strGuide = findStructureGuide(doc.id);
+        const matGuide = findMaterialGuide(doc.id);
+        const voltLesson = findVoltageLesson(doc.id);
+        const badge = docBadge(doc, eqGuide, strGuide, matGuide, voltLesson);
         const done = readIds.has(doc.id);
         const active = (visibleDocs.some((d) => d.id === selectedId) ? selectedId : visibleDocs[0]?.id) === doc.id;
 
-        const top = el('div', { class: 'ew-codex-item-top' }, el('span', { class: `ew-codex-badge ew-codex-badge--${badge.tone}`, text: badge.label }));
+        const top = el(
+          'div',
+          { class: 'ew-codex-item-top' },
+          el('span', { class: `ew-codex-badge ew-codex-badge--${badge.tone}`, text: badge.label }),
+        );
         if (done) top.append(el('span', { class: 'ew-codex-done-pill', text: '✓ Estudada' }));
 
-        const item = el(
-          'button',
-          { class: 'ew-codex-item', type: 'button', dataset: { docId: doc.id } },
+        const itemTitle =
+          strGuide?.shortTitle ??
+          matGuide?.shortName ??
+          (voltLesson ? `${voltLesson.title}` : eqGuide ? eqGuide.shortTitle : doc.title);
+        const itemScope =
+          strGuide?.role ??
+          matGuide?.code ??
+          voltLesson?.subtitle ??
+          (eqGuide ? eqGuide.scope : doc.summary);
+
+        const itemContent = el(
+          'div',
+          { class: 'ew-codex-item-text' },
           top,
-          el('span', { class: 'ew-codex-item-title', text: guide ? guide.shortTitle : doc.title }),
-          el('span', { class: 'ew-codex-item-scope', text: guide ? guide.scope : doc.summary }),
+          el('span', { class: 'ew-codex-item-title', text: itemTitle }),
+          el('span', { class: 'ew-codex-item-scope', text: itemScope }),
         );
+
+        const item = el('button', { class: 'ew-codex-item', type: 'button', dataset: { docId: doc.id } });
+        if (matGuide) {
+          item.classList.add('ew-codex-item--with-thumb');
+          item.append(renderMaterialSvg(matGuide.drawingKind, 'thumb'), itemContent);
+        } else {
+          item.append(itemContent);
+        }
         item.setAttribute('aria-pressed', String(active));
         item.addEventListener('click', () => void selectDoc(doc.id));
         list.append(item);

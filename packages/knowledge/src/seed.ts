@@ -1,6 +1,9 @@
 import { makeDoc as doc } from './docFactory';
 import { EQUATORIAL_DOCS } from './equatorial';
 import { LIBRARY_DOCS } from './library';
+import { MATERIALS_DOCS } from './materialsCatalog';
+import { MT_STRUCTURE_DOCS } from './mtStructures';
+import { VOLTAGE_DOCS } from './voltageModule';
 import type { KnowledgeDoc } from './types';
 
 /**
@@ -93,4 +96,7 @@ export const SEED_DOCS: KnowledgeDoc[] = [
     ], ['trilhas', 'competências', 'progressão']),
   ...EQUATORIAL_DOCS,
   ...LIBRARY_DOCS,
+  ...MT_STRUCTURE_DOCS,
+  ...MATERIALS_DOCS,
+  ...VOLTAGE_DOCS,
 ];

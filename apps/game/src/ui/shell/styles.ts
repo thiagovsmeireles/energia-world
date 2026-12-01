@@ -453,6 +453,62 @@ html.ew-touch .ew-touch-only{display:flex!important}
 }
 .ew-codex-source strong{color:#2b180a}
 
+/* Pranchas técnicas, materiais e diagramas de tensão da Biblioteca */
+.ew-codex-item--with-thumb{flex-direction:row;align-items:center;gap:9px}
+.ew-codex-item-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.ew-codex-svg-mat-thumb{width:46px;height:46px;flex:0 0 auto;border-radius:4px}
+.ew-codex-chip-note{font-size:11px;font-weight:700;color:#6b3b18;padding:3px 4px}
+.ew-codex-visual-grid{
+  display:grid;grid-template-columns:minmax(0,1.45fr) minmax(175px,.75fr);gap:10px;align-items:start;
+}
+.ew-codex-blueprint,.ew-codex-game-preview{
+  background:#fff7e4;border:2px solid #8f4f22;border-radius:5px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0;
+}
+.ew-codex-svg-blueprint,.ew-codex-svg-game,.ew-codex-svg-voltage,.ew-codex-svg-mat-large{
+  width:100%;height:auto;display:block;border-radius:4px;
+}
+.ew-codex-visual-cap{font-size:11px;color:#5c3416;font-weight:700;line-height:1.35}
+.ew-codex-game-caption strong{display:block;font-size:11px;color:#6b3b18;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.ew-codex-game-caption p{font-size:11px;color:#2b180a;line-height:1.4}
+
+.ew-codex-mat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:9px}
+.ew-codex-mat-card{
+  display:flex;gap:10px;align-items:flex-start;background:#fff7e4;border:2px solid #b6884c;
+  border-radius:5px;padding:9px;min-width:0;
+}
+.ew-codex-mat-thumb{flex:0 0 auto}
+.ew-codex-mat-info{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.ew-codex-mat-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#2b180a}
+.ew-codex-mat-info p{font-size:11px;line-height:1.42;color:#4a2b12}
+.ew-codex-qty-pill{
+  margin-left:auto;font-family:ui-monospace,Consolas,monospace;font-size:10px;font-weight:900;
+  background:#ead09e;border:1px solid #8f4f22;border-radius:3px;padding:1px 5px;color:#2b180a;
+}
+.ew-codex-mat-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:auto}
+.ew-codex-mat-stage{display:grid;grid-template-columns:minmax(180px,240px) 1fr;gap:11px;align-items:center}
+.ew-codex-mat-drawing-box{background:#fff7e4;border:2px solid #8f4f22;border-radius:5px;padding:7px}
+
+.ew-codex-assembly-step{
+  display:flex;align-items:flex-start;gap:10px;background:#fff7e4;border:2px solid #b6884c;
+  border-radius:5px;padding:10px 12px;
+}
+.ew-codex-step-body{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.ew-codex-step-body h4{font-size:13px;font-weight:900;color:#2b180a}
+.ew-codex-step-body p{font-size:12px;line-height:1.5;color:#4a2b12}
+.ew-codex-safety-pill{
+  margin-top:2px;background:#fde1dc;border:1px solid #b83331;border-left:4px solid #b83331;
+  border-radius:4px;padding:5px 8px;font-size:11px;font-weight:700;color:#631210;
+}
+.ew-codex-checklist-wrap{display:flex;flex-direction:column;gap:8px}
+.ew-codex-concept-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ew-codex-formula{
+  font-family:ui-monospace,Consolas,monospace;font-size:11px;font-weight:900;
+  background:#0d2236;color:#ffe580;border:1px solid #2b180a;border-radius:3px;padding:2px 7px;
+}
+.ew-codex-voltage-diagram{
+  background:#fff7e4;border:2px solid #8f4f22;border-radius:5px;padding:7px;
+}
+
 /* Consultório Dra. Bel & Mochila de Alimentação */
 .ew-clinic-hero{
   display:grid;grid-template-columns:112px 1fr;gap:14px;align-items:center;
@@ -589,10 +645,18 @@ html.ew-touch .ew-touch-only{display:flex!important}
 
 /* Responsivo */
 @media (max-width:860px){
-  .ew-modal--codex{height:92vh}
-  .ew-codex-grid{grid-template-columns:1fr;grid-template-rows:minmax(180px,36%) minmax(0,1fr)}
+  .ew-modal--codex{height:94vh}
+  .ew-codex-bar{padding:8px 12px;gap:6px}
+  .ew-codex-collections{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;max-width:100%}
+  .ew-codex-col-btn{flex:0 0 auto;padding:5px 8px;font-size:11px}
+  .ew-codex-cats{flex-wrap:nowrap;overflow-x:auto;padding:7px 10px}
+  .ew-codex-chip{flex:0 0 auto}
+  .ew-codex-grid{grid-template-columns:1fr;grid-template-rows:minmax(150px,28%) minmax(0,1fr)}
   .ew-codex-shelf{border-right:0;border-bottom:3px solid #8f4f22}
   .ew-codex-specs{grid-template-columns:1fr}
+  .ew-codex-visual-grid{grid-template-columns:1fr}
+  .ew-codex-mat-stage{grid-template-columns:1fr}
+  .ew-codex-mat-grid{grid-template-columns:1fr}
   .ew-clinic-hero{grid-template-columns:1fr}
   .ew-clinic-bars{grid-template-columns:1fr}
 }
