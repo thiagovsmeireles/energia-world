@@ -3,7 +3,7 @@ import type { RegionId } from '@energia/shared';
 import { buildingStyleFor, generateBuilding, type BuildingSpec } from './buildings';
 import { generateCharacterSheet } from './character/draw';
 import { CHAR_H, CHAR_W } from './character/layout';
-import { npcAppearance } from './npcs';
+import { npcAppearance, npcArtStyle } from './npcs';
 import { OBSTACLE_TILE_ICONS, PINE_VARIANTS, TREE_VARIANTS, generateObstacleIcon, generatePine, generateTree } from './obstacles';
 import { COMPONENT_KEYS, generateComponentIcon, generateFloodlight, generateLamp, generatePole, generateStructureA } from './objects';
 import type { Raster } from './raster';
@@ -72,7 +72,9 @@ export function buildManifest(): TextureSpec[] {
   add({ key: TILESET_KEY, file: TILESET_FILE, group: 'tileset', generate: generateTileset });
   add({ key: 'char_player', file: 'characters/player.png', group: 'character', frame: { w: CHAR_W, h: CHAR_H }, generate: () => generateCharacterSheet(DEFAULT_APPEARANCE) });
   for (const n of NPCS) {
-    add({ key: `char_npc_${n.id}`, file: `npcs/${n.id}.png`, group: 'npc', frame: { w: CHAR_W, h: CHAR_H }, generate: () => generateCharacterSheet(npcAppearance(n)) });
+    // A arte antiga de assets/npcs/bel.png ainda contém um capacete; use o sprite autoral novo.
+    const file = n.id === 'bel' ? 'npcs/bel_custom.png' : `npcs/${n.id}.png`;
+    add({ key: `char_npc_${n.id}`, file, group: 'npc', frame: { w: CHAR_W, h: CHAR_H }, generate: () => generateCharacterSheet(npcAppearance(n), npcArtStyle(n)) });
   }
   for (let v = 0; v < TREE_VARIANTS; v++) add({ key: `ob_tree_${v}`, file: `objects/obstacles/tree_${v}.png`, group: 'obstacle', generate: () => generateTree(v) });
   for (let v = 0; v < PINE_VARIANTS; v++) add({ key: `ob_pine_${v}`, file: `objects/obstacles/pine_${v}.png`, group: 'obstacle', generate: () => generatePine(v) });

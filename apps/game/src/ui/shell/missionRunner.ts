@@ -1,4 +1,5 @@
 import type {
+  ClueInfo,
   FinishedRun,
   MissionSummary,
   PlayerMission,
@@ -53,6 +54,7 @@ class MissionRunner {
   private runId: string | null = null;
   private feedback: MissionFeedback | null = null;
   private finished: FinishedRun | null = null;
+  private clueList: ClueInfo[] = [];
   private busy = false;
   private listeners = new Set<Listener>();
   private autoStarted = new Set<string>();
@@ -79,6 +81,11 @@ class MissionRunner {
 
   get lastFinished(): FinishedRun | null {
     return this.finished;
+  }
+
+  /** Pistas coletadas na execução atual (texto completo, vindo do servidor). */
+  get clues(): ClueInfo[] {
+    return this.clueList;
   }
 
   get isBusy(): boolean {
@@ -116,6 +123,7 @@ class MissionRunner {
     this.runId = null;
     this.feedback = null;
     this.finished = null;
+    this.clueList = [];
     this.busy = false;
     this.emit();
   }
@@ -131,6 +139,7 @@ class MissionRunner {
       const summary = list.find((m) => m.id === active.run.missionId) ?? null;
       const mission = await api.mission(active.run.missionId);
       this.run = active.run;
+      this.clueList = active.clues ?? [];
       this.runId = active.runId;
       this.mission = mission;
       this.summary = summary;
@@ -178,6 +187,7 @@ class MissionRunner {
       const started = await api.startRun(missionId);
       const mission = await api.mission(missionId);
       this.run = started.run;
+      this.clueList = started.clues ?? [];
       this.runId = started.runId;
       this.mission = mission;
       this.summary = summary ?? (await api.missions()).find((m) => m.id === missionId) ?? null;
@@ -202,6 +212,13 @@ class MissionRunner {
     await this.step({ type: 'advance' });
   }
 
+  /** Conclui uma investigação (checklist com o mínimo atingido). */
+  async continueChecklist(): Promise<void> {
+    const node = this.currentNode();
+    if (!node || node.type !== 'checklist' || this.busy) return;
+    await this.step({ type: 'advance' });
+  }
+
   async choose(choiceId: string): Promise<void> {
     if (this.busy) return;
     await this.step({ type: 'choose', choiceId });
@@ -220,8 +237,16 @@ class MissionRunner {
   tryWorldAction(kind: WorldActionKind, identifiers: (string | null | undefined)[], label?: string): boolean {
     if (!this.active) return false;
     const node = this.currentNode();
-    if (!node || node.type !== 'objetivo' || node.action.kind !== kind) return false;
+    if (!node) return false;
     const list = [...identifiers, label].filter((x): x is string => typeof x === 'string' && x.length > 0);
+    if (node.type === 'checklist') {
+      const done = this.run?.checklist?.[node.id] ?? [];
+      const item = node.items.find((i) => !done.includes(i.id) && i.action.kind === kind && matches(i.action.target, list));
+      if (!item) return false;
+      void this.reportAction(kind, item.action.target);
+      return true;
+    }
+    if (node.type !== 'objetivo' || node.action.kind !== kind) return false;
     if (!matches(node.action.target, list)) return false;
     void this.reportAction(kind, node.action.target);
     return true;
@@ -234,6 +259,8 @@ class MissionRunner {
     try {
       const res: StepResponse = await api.step(this.runId, step);
       this.run = res.run;
+      if (res.clues) this.clueList = res.clues;
+      for (const c of res.gained ?? []) toast(`Pista coletada: ${c.title}`, 'info');
       if (res.log) {
         this.feedback = {
           text: res.log.feedback,
@@ -276,6 +303,7 @@ class MissionRunner {
       this.summary = null;
       this.feedback = null;
       this.finished = null;
+      this.clueList = [];
       toast('Missão arquivada. Você pode iniciá-la de novo quando quiser.', 'info');
     } catch (err) {
       toast(err instanceof ApiClientError ? err.message : 'Não foi possível arquivar a missão.', 'error');

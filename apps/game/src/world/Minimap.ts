@@ -117,7 +117,7 @@ export function ensureStyle() {
   styled = true;
   const s = document.createElement('style');
   s.textContent = `
-.ew-minimap{position:fixed;top:94px;right:12px;z-index:20;background:linear-gradient(180deg,#593014,#3e200c);border:3px solid #2b180a;box-shadow:inset 0 0 0 2px #b56d33,0 4px 0 #1f1106,0 8px 18px rgba(0,0,0,.5);padding:4px;pointer-events:none;border-radius:4px}
+.ew-minimap{position:fixed;top:104px;right:12px;z-index:20;background:linear-gradient(180deg,#593014,#3e200c);border:3px solid #2b180a;box-shadow:inset 0 0 0 2px #b56d33,0 4px 0 #1f1106,0 8px 18px rgba(0,0,0,.5);padding:4px;pointer-events:none;border-radius:4px}
 .ew-minimap canvas{display:block;image-rendering:pixelated;width:100%;max-width:196px;height:auto;border:1px solid #2b180a}
 .ew-minimap-title{font:900 10px/1.4 system-ui,'Segoe UI',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f6e6c5;text-align:center;padding-top:3px}
 @media (pointer:coarse),(max-width:820px){.ew-minimap{top:96px;right:8px;transform:scale(.62);transform-origin:top right}}

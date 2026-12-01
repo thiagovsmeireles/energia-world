@@ -6,6 +6,10 @@ import { slugId, track } from './common';
 const competency = z.enum(COMPETENCIES.map((c) => c.id) as [string, ...string[]]);
 const nodeId = z.string().min(1).max(60);
 
+const flagId = z.string().min(1).max(40);
+const clueSchema = z.object({ id: z.string().min(1).max(40), title: z.string().min(1).max(80), text: z.string().min(1).max(600) });
+const worldAction = z.object({ kind: z.enum(['talk', 'visit', 'inspect', 'interact', 'read']), target: z.string().min(1).max(100) });
+
 const choice = z.object({
   id: z.string().min(1).max(40),
   text: z.string().min(1).max(600),
@@ -17,16 +21,51 @@ const choice = z.object({
   competency: competency.optional(),
   interrupt: z.boolean().optional(),
   reference: z.string().max(100).optional(),
+  requiresClue: z.string().min(1).max(40).optional(),
+  requiresFlag: flagId.optional(),
+  setFlags: z.array(flagId).max(10).optional(),
 });
 
 const node = z.discriminatedUnion('type', [
-  z.object({ id: nodeId, type: z.literal('dialogo'), speaker: z.string().min(1).max(80), text: z.string().min(1).max(2000), next: nodeId }),
+  z.object({
+    id: nodeId, type: z.literal('dialogo'), speaker: z.string().min(1).max(80), text: z.string().min(1).max(2000), next: nodeId,
+    when: z.array(z.object({ flag: flagId, text: z.string().min(1).max(2000), speaker: z.string().max(80).optional() })).max(10).optional(),
+  }),
   z.object({
     id: nodeId,
     type: z.literal('objetivo'),
     text: z.string().min(1).max(600),
     action: z.object({ kind: z.enum(['talk', 'visit', 'inspect', 'interact', 'read']), target: z.string().min(1).max(100) }),
     hint: z.string().max(400).optional(),
+    next: nodeId,
+    clue: clueSchema.optional(),
+  }),
+  z.object({
+    id: nodeId,
+    type: z.literal('checklist'),
+    text: z.string().min(1).max(600),
+    items: z.array(z.object({ id: z.string().min(1).max(40), text: z.string().min(1).max(300), action: worldAction, clue: clueSchema.optional() })).min(1).max(12),
+    required: z.number().int().min(1).max(12).optional(),
+    hint: z.string().max(400).optional(),
+    next: nodeId,
+  }),
+  z.object({
+    id: nodeId,
+    type: z.literal('quiz'),
+    speaker: z.string().max(80).optional(),
+    prompt: z.string().min(1).max(2000),
+    options: z.array(z.object({ id: z.string().min(1).max(40), text: z.string().min(1).max(600) })).min(2).max(6),
+    answer: z.string().min(1).max(40),
+    explanation: z.string().min(1).max(1500),
+    points: z.number().int().min(0).max(1000),
+    competency: competency.optional(),
+    reference: z.string().max(100).optional(),
+    next: nodeId,
+  }),
+  z.object({
+    id: nodeId,
+    type: z.literal('ramo'),
+    cases: z.array(z.object({ flag: flagId, next: nodeId, absent: z.boolean().optional() })).max(10),
     next: nodeId,
   }),
   z.object({

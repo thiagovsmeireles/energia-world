@@ -71,9 +71,11 @@ describe('RegionWorld (colisão autoritativa)', () => {
     const [p] = w.vehiclePoints('caminhonete');
     expect(w.isNearVehicle('caminhonete', p)).toBe(true);
     expect(w.isNearVehicle('caminhonete', { x: p.x, y: p.y - 500 })).toBe(false);
-    // retângulo do caminhão: x 1056..1120, y 1024..1120 — o limite é 64 px da borda
-    expect(w.isNearVehicle('caminhonete', { x: 1056 - 60, y: 1070 })).toBe(true);
-    expect(w.isNearVehicle('caminhonete', { x: 1056 - 70, y: 1070 })).toBe(false);
+    // retângulo do caminhão lido do próprio mapa (não depende de coordenadas fixas): o limite é 64 px da borda
+    const truck = buildAllMaps().vila.layers.find((l) => l.type === 'objectgroup')!.objects.find((o) => o.type === 'vehicle' && o.properties.some((pr) => pr.name === 'vehicleId' && pr.value === 'caminhonete'))!;
+    const midY = truck.y + truck.height / 2;
+    expect(w.isNearVehicle('caminhonete', { x: truck.x - 60, y: midY })).toBe(true);
+    expect(w.isNearVehicle('caminhonete', { x: truck.x - 70, y: midY })).toBe(false);
   });
 });
 

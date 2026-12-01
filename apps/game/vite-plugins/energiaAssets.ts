@@ -67,12 +67,14 @@ export function energiaAssets(assetsDir: string): Plugin {
   const root = path.resolve(assetsDir);
   let outDir = '';
   let isBuild = false;
+  let base = '/';
 
   return {
     name: 'energia-assets',
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir);
       isBuild = config.command === 'build';
+      base = config.base;
     },
     resolveId(id) {
       return id === VIRTUAL_ID ? RESOLVED_ID : null;
@@ -80,7 +82,8 @@ export function energiaAssets(assetsDir: string): Plugin {
     load(id) {
       if (id !== RESOLVED_ID) return null;
       const files = listAssetFiles(root);
-      return `export const ASSET_FILES = ${JSON.stringify(files)};\nexport const ASSET_BASE = ${JSON.stringify(ASSET_URL_PREFIX)};\n`;
+      const assetBase = `${base.endsWith('/') ? base : `${base}/`}game-assets/`;
+      return `export const ASSET_FILES = ${JSON.stringify(files)};\nexport const ASSET_BASE = ${JSON.stringify(assetBase)};\n`;
     },
     configureServer(server) {
       server.watcher.add(root);

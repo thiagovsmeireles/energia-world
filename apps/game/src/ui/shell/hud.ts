@@ -33,7 +33,7 @@ export interface HudHandle {
   destroy(): void;
 }
 
-/** HUD principal no estilo Stardew Valley: placa de personagem, barras vitais, ações com ícones em pixel art e missão ativa. */
+/** HUD principal no estilo pixel próprio: placa de personagem, barras vitais, ações com ícones em pixel art e missão ativa. */
 export function mountHud(root: HTMLElement, actions: HudActions): HudHandle {
   const elRoot = el('div', { class: 'ew-hud ew-ui' });
 

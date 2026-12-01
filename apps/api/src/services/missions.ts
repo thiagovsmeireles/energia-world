@@ -6,6 +6,7 @@ import type {
   MissionSummary,
   PlayerMission,
   PlayerMissionNode,
+  PlayerChoice,
   RunResponse,
   StartRunResponse,
   StepResponse,
@@ -17,6 +18,7 @@ import {
   advance,
   checkPrerequisites,
   choose,
+  collectedClues,
   finalize,
   reportAction,
   startRun as engineStartRun,
@@ -81,12 +83,34 @@ export async function listForPlayer(q: Queryable, userId: string): Promise<Missi
  * (sem safety/points/feedback/interrupt/reference/competency/next). O feedback chega depois da escolha, em StepResponse.log.
  */
 export function toPlayerMission(m: Mission): PlayerMission {
+  const ref = (c?: { id: string; title: string }) => (c ? { id: c.id, title: c.title } : undefined);
   const nodes: Record<string, PlayerMissionNode> = {};
   for (const [key, n] of Object.entries(m.nodes)) {
     if (n.type === 'decisao') {
-      const node: PlayerMissionNode = { id: n.id, type: 'decisao', prompt: n.prompt, choices: n.choices.map((c) => ({ id: c.id, text: c.text })) };
+      const node: PlayerMissionNode = {
+        id: n.id, type: 'decisao', prompt: n.prompt,
+        choices: n.choices.map((c) => {
+          const out: PlayerChoice = { id: c.id, text: c.text };
+          if (c.requiresClue) out.requiresClue = c.requiresClue;
+          if (c.requiresFlag) out.requiresFlag = c.requiresFlag;
+          return out;
+        }),
+      };
       if (n.speaker !== undefined) node.speaker = n.speaker;
       nodes[key] = node;
+    } else if (n.type === 'quiz') {
+      const node: PlayerMissionNode = { id: n.id, type: 'quiz', prompt: n.prompt, options: n.options.map((o) => ({ id: o.id, text: o.text })) };
+      if (n.speaker !== undefined) node.speaker = n.speaker;
+      nodes[key] = node;
+    } else if (n.type === 'ramo') {
+      nodes[key] = { id: n.id, type: 'ramo' };
+    } else if (n.type === 'checklist') {
+      nodes[key] = {
+        ...n,
+        items: n.items.map((i) => (i.clue ? { ...i, clue: ref(i.clue) } : { id: i.id, text: i.text, action: i.action })),
+      };
+    } else if (n.type === 'objetivo' && n.clue) {
+      nodes[key] = { ...n, clue: ref(n.clue) };
     } else {
       nodes[key] = n;
     }
@@ -119,18 +143,18 @@ export async function startRun(tx: Queryable, userId: string, missionId: string)
   await abandonActiveRuns(tx, userId, missionId);
   const runId = randomUUID();
   await insertRun(tx, { id: runId, userId, mission, run });
-  return { runId, run };
+  return { runId, run, clues: collectedClues(mission, run) };
 }
 
 export async function getRun(q: Queryable, userId: string, runId: string): Promise<RunResponse> {
   const row = await findRunForUser(q, runId, userId);
   if (!row) throw notFound('Execução não encontrada.');
-  return { runId: row.id, run: row.run };
+  return { runId: row.id, run: row.run, clues: collectedClues(row.mission_snapshot, row.run) };
 }
 
 export async function activeRuns(q: Queryable, userId: string): Promise<ActiveRunsResponse> {
   const rows = await listActiveRuns(q, userId);
-  return { runs: rows.map((r) => ({ runId: r.id, run: r.run })) };
+  return { runs: rows.map((r) => ({ runId: r.id, run: r.run, clues: collectedClues(r.mission_snapshot, r.run) })) };
 }
 
 export async function abandonRun(tx: Queryable, userId: string, runId: string): Promise<void> {
@@ -152,6 +176,7 @@ export async function applyStep(tx: Queryable, userId: string, runId: string, st
 
   let run = row.run;
   let matched: boolean | undefined;
+  let gained: StepResponse['gained'];
   let log: StepResponse['log'];
   try {
     if (step.type === 'advance') {
@@ -164,6 +189,7 @@ export async function applyStep(tx: Queryable, userId: string, runId: string, st
         const r = reportAction(mission, run, step.action);
         run = r.run;
         matched = r.matched;
+        if (r.gained?.length) gained = r.gained;
       }
     } else {
       const r = choose(mission, run, step.choiceId);
@@ -176,7 +202,8 @@ export async function applyStep(tx: Queryable, userId: string, runId: string, st
   }
 
   await saveRun(tx, runId, run, run.status);
-  const response: StepResponse = { runId, run };
+  const response: StepResponse = { runId, run, clues: collectedClues(mission, run) };
+  if (gained) response.gained = gained;
   if (matched !== undefined) response.matched = matched;
   if (log) response.log = log;
 

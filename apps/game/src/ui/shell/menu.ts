@@ -39,7 +39,9 @@ export function renderTitleMenu(slot: HTMLElement, actions: MenuActions): HTMLEl
       button('Entrar', actions.login),
     );
     if (SANDBOX_AVAILABLE) menu.append(button('Entrar no sandbox (DEV)', actions.sandbox, { class: 'ew-btn--ghost ew-btn--small' }));
-    menu.append(el('p', { class: 'ew-shell-status', text: 'Grátis, sem e-mail. Só usuário e senha.' }));
+    menu.append(el('p', { class: 'ew-shell-status', text: import.meta.env.VITE_OFFLINE_DEMO === '1'
+      ? 'Demonstração offline: contas e progresso ficam salvos só neste navegador.'
+      : 'Grátis, sem e-mail. Só usuário e senha.' }));
     const links = el('div', { class: 'ew-shell-account' });
     links.append(button('Como jogar', actions.help, { class: 'ew-btn--ghost ew-btn--small' }));
     links.append(button('Créditos', actions.credits, { class: 'ew-btn--ghost ew-btn--small' }));

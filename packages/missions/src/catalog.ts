@@ -1,22 +1,8 @@
-import type { Choice, Mission, MissionNode } from './types';
+import { base, dec, dlg, end, neutral, nodes, obj, safe, unsafe } from './authoring';
+import { TRAIL_MISSIONS } from './catalogTrails';
+import type { Mission } from './types';
 
-// Helpers de autoria
-const dlg = (id: string, speaker: string, text: string, next: string): MissionNode => ({ id, type: 'dialogo', speaker, text, next });
-const obj = (id: string, text: string, kind: 'talk' | 'visit' | 'inspect' | 'interact' | 'read', target: string, next: string, hint?: string): MissionNode =>
-  ({ id, type: 'objetivo', text, action: { kind, target }, next, hint });
-const dec = (id: string, prompt: string, choices: Choice[], speaker?: string): MissionNode => ({ id, type: 'decisao', prompt, choices, speaker });
-const end = (id: string, text: string, outcome: 'SUCESSO' | 'PARCIAL' = 'SUCESSO'): MissionNode => ({ id, type: 'fim', outcome, text });
-const nodes = (...ns: MissionNode[]) => Object.fromEntries(ns.map((n) => [n.id, n]));
-const safe = (id: string, text: string, next: string, feedback: string, points = 10, extra: Partial<Choice> = {}): Choice =>
-  ({ id, text, next, feedback, points, safety: 'segura', ...extra });
-const unsafe = (id: string, text: string, feedback: string, reference?: string, extra: Partial<Choice> = {}): Choice =>
-  ({ id, text, next: '', feedback, points: 0, safety: 'insegura', interrupt: true, reference, ...extra });
-const neutral = (id: string, text: string, next: string, feedback: string, points = 0, extra: Partial<Choice> = {}): Choice =>
-  ({ id, text, next, feedback, points, safety: 'neutra', ...extra });
-
-const base = { status: 'PUBLICADO' as const, demo: true };
-
-export const MISSIONS: Mission[] = [
+const CORE_MISSIONS: Mission[] = [
   {
     ...base,
     id: 'm01-boas-vindas', name: 'Boas-vindas à Vila Energia', category: 'exploracao', difficulty: 1, region: 'vila', giverNpc: 'instrutor',
@@ -442,6 +428,9 @@ export const MISSIONS: Mission[] = [
     ),
   },
 ];
+
+/** Catálogo completo: missões base (m01–m20) + trilhas por setor (m21–m36). */
+export const MISSIONS: Mission[] = [...CORE_MISSIONS, ...TRAIL_MISSIONS];
 
 export function getMission(id: string): Mission | undefined {
   return MISSIONS.find((m) => m.id === id);

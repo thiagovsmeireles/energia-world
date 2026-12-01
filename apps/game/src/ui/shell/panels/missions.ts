@@ -1,5 +1,6 @@
 import type { MissionSummary, PlayerMissionNode } from '@energia/contracts';
 import { REGIONS } from '@energia/game-core';
+import type { MissionRun } from '@energia/missions';
 import { sectorInfo } from '@energia/shared';
 import { ApiClientError, api } from '../../../net/api';
 import { Modal, button, clearNode, el } from '../dom';
@@ -135,7 +136,7 @@ export function openMissionsPanel(root: HTMLElement, opts: MissionsPanelOptions 
     modal.body.append(wrap);
   };
 
-  const renderNode = (node: PlayerMissionNode) => {
+  const renderNode = (node: PlayerMissionNode, run: MissionRun) => {
     const wrap = el('div', { class: 'ew-mission-stage' });
     if (node.type === 'dialogo') {
       const d = el('div', { class: 'ew-dialogue' });
@@ -163,17 +164,68 @@ export function openMissionsPanel(root: HTMLElement, opts: MissionsPanelOptions 
       const choices = el('div', { class: 'ew-choice-list' });
       for (const c of node.choices) {
         const b = el('button', { class: 'ew-choice', type: 'button', text: c.text });
-        b.disabled = missionRunner.isBusy;
+        const locked = (c.requiresClue && !(run.clues ?? []).includes(c.requiresClue)) || (c.requiresFlag && !(run.flags ?? []).includes(c.requiresFlag));
+        b.disabled = missionRunner.isBusy || Boolean(locked);
         b.addEventListener('click', () => void missionRunner.choose(c.id));
         choices.append(b);
+        if (locked) choices.append(el('p', { class: 'ew-small ew-muted', text: 'Esta opção será liberada após encontrar uma pista ou cumprir uma condição da missão.' }));
       }
       wrap.append(choices);
+    } else if (node.type === 'checklist') {
+      const done = new Set(run.checklist?.[node.id] ?? []);
+      const required = node.required ?? node.items.length;
+      const objective = el('div', { class: 'ew-objective' });
+      objective.append(el('h4', { text: node.text }), el('p', { class: 'ew-small ew-muted', text: `Itens concluídos: ${done.size}/${node.items.length} · necessário: ${required}` }));
+      if (node.hint) objective.append(el('p', { class: 'ew-small ew-muted', text: node.hint }));
+      const items = el('div', { class: 'ew-checklist' });
+      for (const item of node.items) {
+        const row = el('div', { class: 'ew-checklist-item' });
+        row.append(el('span', { text: `${done.has(item.id) ? '✓' : '○'} ${item.text}` }));
+        if (done.has(item.id)) row.append(el('span', { class: 'ew-pill ew-pill--ok', text: 'Concluído' }));
+        else {
+          const action = button(`Registrar: ${item.action.kind} · ${item.action.target}`, () => void missionRunner.reportAction(item.action.kind, item.action.target), { class: 'ew-btn--small' });
+          action.disabled = missionRunner.isBusy;
+          row.append(action);
+        }
+        items.append(row);
+      }
+      objective.append(items);
+      const next = button('Concluir checklist', () => void missionRunner.continueChecklist(), { class: 'ew-btn--primary' });
+      next.disabled = missionRunner.isBusy || done.size < required;
+      objective.append(next);
+      wrap.append(objective);
+    } else if (node.type === 'quiz') {
+      const prompt = el('div', { class: 'ew-dialogue' });
+      if (node.speaker) prompt.append(el('span', { class: 'who', text: node.speaker }));
+      prompt.append(document.createTextNode(node.prompt));
+      wrap.append(prompt);
+      const options = el('div', { class: 'ew-choice-list' });
+      for (const option of node.options) {
+        const answer = el('button', { class: 'ew-choice', type: 'button', text: option.text });
+        answer.disabled = missionRunner.isBusy;
+        answer.addEventListener('click', () => void missionRunner.choose(option.id));
+        options.append(answer);
+      }
+      wrap.append(options);
+    } else if (node.type === 'ramo') {
+      wrap.append(el('p', { class: 'ew-empty', text: 'Atualizando o próximo passo da missão…' }));
     } else {
       wrap.append(
         el('div', { class: 'ew-dialogue' }, el('span', { class: 'who', text: 'Fim da missão' }), document.createTextNode(node.text)),
       );
     }
     return wrap;
+  };
+
+  const renderClues = (): HTMLElement | null => {
+    const clues = missionRunner.clues;
+    if (!clues.length) return null;
+    const box = el('section', { class: 'ew-objective ew-mission-clues' });
+    box.append(el('h4', { text: 'Pistas encontradas' }));
+    for (const clue of clues) {
+      box.append(el('strong', { text: clue.title }), el('p', { text: clue.text }));
+    }
+    return box;
   };
 
   const renderRunner = () => {
@@ -230,7 +282,9 @@ export function openMissionsPanel(root: HTMLElement, opts: MissionsPanelOptions 
     if (run.status !== 'ATIVA') {
       wrap.append(el('p', { class: 'ew-empty', text: `Execução ${run.status.toLowerCase()}.` }));
     } else if (node) {
-      wrap.append(renderNode(node));
+      wrap.append(renderNode(node, run));
+      const clueBox = renderClues();
+      if (clueBox) wrap.append(clueBox);
     } else {
       wrap.append(el('p', { class: 'ew-empty', text: 'Nó da missão não encontrado.' }));
     }

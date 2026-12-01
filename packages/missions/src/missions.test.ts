@@ -101,3 +101,86 @@ describe('motor de missões', () => {
     expect(msgs).toMatch(/inexistente/);
   });
 });
+
+describe('motor: checklist, pistas, quiz e flags', () => {
+  const m21 = getMission('m21-eletricista-pistas-estrutura')!;
+  const c21 = { level: 1, completedMissions: ['m13-setor-eletricista'], track: null };
+  const act = (kind: 'talk' | 'visit' | 'inspect' | 'interact' | 'read', target: string) => ({ type: 'action' as const, action: { kind, target } });
+
+  it('checklist: qualquer ordem, progresso n/N, itens repetidos/errados não contam', () => {
+    let run = replay(m21, c21, [{ type: 'advance' }]);
+    expect(run.nodeId).toBe('n2');
+    let r = reportAction(m21, run, { kind: 'visit', target: 'casa1' });
+    expect(r.matched).toBe(true);
+    expect(r.gained?.[0]?.id).toBe('c_relato');
+    run = r.run;
+    expect(run.checklist?.n2).toEqual(['casa']);
+    expect(reportAction(m21, run, { kind: 'visit', target: 'casa1' }).matched).toBe(false);
+    expect(reportAction(m21, run, { kind: 'visit', target: 'garagem' }).matched).toBe(false);
+    expect(() => advance(m21, run)).toThrow(MissionError); // mínimo 2 de 3
+    run = reportAction(m21, run, { kind: 'interact', target: 'placa_config' }).run;
+    expect(run.nodeId).toBe('n2');
+    run = advance(m21, run); // investigação concluída com 2/3
+    expect(run.nodeId).toBe('n3');
+  });
+
+  it('opção com requisito de pista só vale com a pista; com ela rende mais pontos', () => {
+    const base = replay(m21, c21, [{ type: 'advance' }, act('interact', 'placa_config'), act('inspect', 'estrutura-demo-a'), { type: 'advance' }]);
+    expect(base.nodeId).toBe('n3');
+    expect(() => choose(m21, base, 'a')).toThrow(/indispon/i);
+    const withClue = replay(m21, c21, [{ type: 'advance' }, act('visit', 'casa1'), act('inspect', 'estrutura-demo-a'), { type: 'advance' }]);
+    const picked = choose(m21, withClue, 'a');
+    expect(picked.log.points).toBe(30);
+    expect(picked.run.flags).toContain('f_relato_registrado');
+    expect(choose(m21, base, 'b').log.points).toBe(15);
+  });
+
+  it('quiz: errar não interrompe, explica e não pontua; acertar pontua', () => {
+    const atQuiz = (opt: string) => {
+      const r = replay(m21, c21, [{ type: 'advance' }, act('visit', 'casa1'), act('inspect', 'estrutura-demo-a'), { type: 'advance' }, { type: 'choose', choiceId: 'b' }]);
+      expect(r.nodeId).toBe('n4');
+      return choose(m21, r, opt);
+    };
+    const wrong = atQuiz('b');
+    expect(wrong.run.status).toBe('ATIVA');
+    expect(wrong.log.correct).toBe(false);
+    expect(wrong.log.points).toBe(0);
+    expect(wrong.log.feedback).toMatch(/inspeção visual/i);
+    expect(atQuiz('a').log.points).toBe(15);
+  });
+
+  it('flags de consequência mudam o diálogo e o ramo seguinte (ramo automático)', () => {
+    const m22 = getMission('m22-eletricista-desafio-campo')!;
+    const c22 = { level: 2, completedMissions: ['m21-eletricista-pistas-estrutura'], track: null };
+    const play = (choice: string) =>
+      replay(m22, c22, [{ type: 'advance' }, act('talk', 'aprendiz'), act('visit', 'ocorrencia'), { type: 'advance' }, { type: 'choose', choiceId: choice }]);
+    const good = play('a');
+    expect(good.nodeId).toBe('n4a'); // ramo f_orientou resolvido automaticamente
+    const skip = play('c');
+    expect(skip.nodeId).toBe('n4b');
+    // caminho sem explicar termina PARCIAL
+    let run = skip;
+    run = replay(m22, c22, [{ type: 'advance' }, act('talk', 'aprendiz'), act('visit', 'ocorrencia'), { type: 'advance' }, { type: 'choose', choiceId: 'c' }, { type: 'advance' }, { type: 'choose', choiceId: 'b' }, { type: 'choose', choiceId: 'a' }]);
+    expect(run.status).toBe('PARCIAL');
+  });
+
+  it('pontuação máxima considera o melhor caminho com pistas; tempo nunca altera XP', () => {
+    const run = replay(m21, c21, [{ type: 'advance' }, act('interact', 'placa_config'), act('inspect', 'estrutura-demo-a'), act('visit', 'casa1'), { type: 'choose', choiceId: 'a' }, { type: 'choose', choiceId: 'a' }, { type: 'advance' }]);
+    expect(run.status).toBe('SUCESSO');
+    expect(run.score).toBe(run.maxScore);
+    const out = finalize(m21, { ...run, startedAt: 0 });
+    expect(out.xp).toBe(m21.xp);
+    expect(finalize(m21, { ...run, startedAt: Date.now() }).xp).toBe(out.xp);
+  });
+
+  it('validador: pista inexistente, quiz sem resposta válida e flag órfã', () => {
+    const bad = structuredClone(m21);
+    const n3 = bad.nodes['n3']!;
+    if (n3.type === 'decisao') n3.choices[0]!.requiresClue = 'nao-existe';
+    const q = bad.nodes['n4']!;
+    if (q.type === 'quiz') q.answer = 'z';
+    const msgs = validateMission(bad).filter((i) => i.level === 'erro').map((i) => i.message).join('|');
+    expect(msgs).toMatch(/pista inexistente/);
+    expect(msgs).toMatch(/resposta do quiz/);
+  });
+});

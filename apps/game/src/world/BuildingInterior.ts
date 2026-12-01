@@ -5,7 +5,7 @@ export interface InteriorHudMeta {
 }
 
 /**
- * HUD leve em estilo Stardew Valley (madeira chanfrada + pergaminho) exibido no interior 2D.
+ * HUD leve em estilo pixel próprio (madeira chanfrada + pergaminho) exibido no interior 2D.
  * Posiciona a placa e o botão Sair à esquerda para nunca sobrepor os atalhos do HUD à direita.
  */
 export class InteriorHud {
@@ -16,6 +16,7 @@ export class InteriorHud {
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'ew-interior-hud';
+    this.rootEl.style.pointerEvents = 'none';
     this.rootEl.setAttribute('role', 'region');
     this.rootEl.setAttribute('aria-label', `Interior: ${meta.label}`);
 
@@ -72,7 +73,7 @@ function injectStyles() {
   stylesAdded = true;
   const style = document.createElement('style');
   style.textContent = `
-.ew-interior-hud{position:fixed;inset:0;z-index:22;display:flex;flex-direction:column;justify-content:space-between;padding:126px 12px 12px;pointer-events:none;font-family:system-ui,'Segoe UI',sans-serif;color:#2b180a}
+.ew-interior-hud{position:fixed;inset:0;z-index:19;display:flex;flex-direction:column;justify-content:space-between;padding:126px 12px 12px;pointer-events:none;font-family:system-ui,'Segoe UI',sans-serif;color:#2b180a}
 .ew-interior-hud__top{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px;max-width:min(460px,76vw);pointer-events:none}
 .ew-interior-hud__badge{max-width:min(400px,68vw);padding:8px 12px;background:linear-gradient(180deg,#f6e6c5,#e9cf9c);border:3px solid #6b3b18;border-radius:4px;box-shadow:inset 0 0 0 2px #c98643,0 4px 0 #2b180a,0 8px 18px rgba(0,0,0,.45);pointer-events:none}
 .ew-interior-hud__eyebrow{display:block;color:#7a3e13;font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}

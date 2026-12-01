@@ -76,7 +76,7 @@ export const NPCS: NpcDef[] = [
   },
   {
     id: 'bel', name: 'Dra. Bel', role: 'Médica do Trabalho', region: 'vila', interior: 'consultorio', tile: [7, 4],
-    appearance: { skin: 1, hair: 3, hairColor: 1, helmet: 0, uniform: 4, boots: 0 },
+    appearance: { skin: 1, hair: 2, hairColor: 1, helmet: 0, uniform: 4, boots: 0 },
     lines: [
       'Oi! Aqui no Consultório cuidamos da saúde ocupacional, hidratação e pausas.',
       'Sentiu cansaço, tontura ou sofreu algum impacto? Pare o serviço e faça uma avaliação.',

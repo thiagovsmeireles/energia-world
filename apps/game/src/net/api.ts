@@ -20,6 +20,7 @@ import {
 import type { KnowledgeDoc, StructureModel } from '@energia/knowledge';
 import type { PlayerProfile } from '@energia/shared';
 import { API_URL } from '../core/config';
+import { offlineFetch } from './offline/server';
 
 /**
  * Cliente HTTP do jogo. Guarda o token da conta no armazenamento local e concentra
@@ -90,7 +91,9 @@ class ApiClient {
 
     let res: Response;
     try {
-      res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+      res = import.meta.env.VITE_OFFLINE_DEMO === '1'
+        ? await offlineFetch(path, { ...init, headers })
+        : await fetch(`${this.baseUrl}${path}`, { ...init, headers });
     } catch {
       throw new ApiClientError(0, 'network', 'Não foi possível conectar ao servidor. Verifique se a API está em execução.');
     }

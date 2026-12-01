@@ -11,6 +11,9 @@ export const NODE_TYPE_LABELS: Record<NodeType, string> = {
   dialogo: 'Diálogo',
   objetivo: 'Objetivo',
   decisao: 'Decisão',
+  checklist: 'Checklist',
+  quiz: 'Quiz',
+  ramo: 'Ramificação',
   fim: 'Fim',
 };
 
@@ -88,6 +91,12 @@ export function createNode(type: NodeType, id: string): MissionNode {
       return { id, type, text: '', action: { kind: 'visit', target: '' }, next: '' };
     case 'decisao':
       return { id, type, prompt: '', choices: [createChoice('a'), createChoice('b')] };
+    case 'checklist':
+      return { id, type, text: '', items: [{ id: 'item1', text: '', action: { kind: 'visit', target: '' } }], next: '' };
+    case 'quiz':
+      return { id, type, prompt: '', options: [{ id: 'a', text: '' }, { id: 'b', text: '' }], answer: 'a', explanation: '', points: 10, next: '' };
+    case 'ramo':
+      return { id, type, cases: [{ flag: '', next: '' }], next: '' };
     case 'fim':
       return { id, type, outcome: 'SUCESSO', text: '' };
   }
@@ -125,11 +134,13 @@ export function applySafety(choice: Choice, safety: SafetyClass): Choice {
 }
 
 function nodeText(n: MissionNode): string {
-  return n.type === 'decisao' ? n.prompt : n.text;
+  if (n.type === 'decisao' || n.type === 'quiz') return n.prompt;
+  if (n.type === 'ramo') return n.cases.map((c) => c.flag).join(', ');
+  return n.text;
 }
 
 function nodeNext(n: MissionNode): string {
-  if (n.type === 'dialogo' || n.type === 'objetivo') return n.next;
+  if (n.type === 'dialogo' || n.type === 'objetivo' || n.type === 'checklist' || n.type === 'quiz' || n.type === 'ramo') return n.next;
   if (n.type === 'decisao') return n.choices.find((c) => !c.interrupt)?.next ?? '';
   return '';
 }
@@ -147,6 +158,12 @@ export function convertNode(node: MissionNode, type: NodeType): MissionNode {
       return { ...base, text, next };
     case 'decisao':
       return { ...base, prompt: text, speaker: node.type === 'dialogo' ? node.speaker : undefined, choices: base.choices.map((c) => ({ ...c, next })) };
+    case 'checklist':
+      return { ...base, text, next, items: node.type === 'checklist' ? node.items : base.items };
+    case 'quiz':
+      return { ...base, prompt: text, next, options: node.type === 'quiz' ? node.options : base.options, answer: node.type === 'quiz' ? node.answer : base.answer, explanation: node.type === 'quiz' ? node.explanation : '', points: node.type === 'quiz' ? node.points : base.points };
+    case 'ramo':
+      return { ...base, next, cases: node.type === 'ramo' ? node.cases : base.cases };
     case 'fim':
       return { ...base, text };
   }
@@ -163,7 +180,7 @@ export function renameNodeError(mission: Mission, from: string, to: string): str
 }
 
 function retarget(node: MissionNode, from: string, to: string): MissionNode {
-  if (node.type === 'dialogo' || node.type === 'objetivo') return node.next === from ? { ...node, next: to } : node;
+  if (node.type === 'dialogo' || node.type === 'objetivo' || node.type === 'checklist' || node.type === 'quiz' || node.type === 'ramo') return { ...node, next: node.next === from ? to : node.next, ...(node.type === 'ramo' ? { cases: node.cases.map((c) => c.next === from ? { ...c, next: to } : c) } : {}) } as MissionNode;
   if (node.type === 'decisao' && node.choices.some((c) => c.next === from)) {
     return { ...node, choices: node.choices.map((c) => (c.next === from ? { ...c, next: to } : c)) };
   }

@@ -1,3 +1,5 @@
+import { SPRITES_EXTRA, type ExtraIconName } from './pixelIconsExtra';
+
 /** Ícones SVG 16×16 em pixel art próprios do ENERGIA WORLD (zero emojis de sistema). */
 
 export type PixelIconName =
@@ -17,7 +19,8 @@ export type PixelIconName =
   | 'search'
   | 'check'
   | 'book'
-  | 'list';
+  | 'list'
+  | ExtraIconName;
 
 type RectDef = [x: number, y: number, w: number, h: number, fill: string];
 
@@ -38,6 +41,7 @@ const WATER = '#49a6e8';
 const WATER_HI = '#bfe6ff';
 
 const SPRITES: Record<PixelIconName, RectDef[]> = {
+  ...SPRITES_EXTRA,
   missions: [
     [3, 2, 10, 13, INK],
     [4, 3, 8, 11, WOOD_LT],

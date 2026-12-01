@@ -27,11 +27,11 @@ async function playM01ToDecision(c: Client): Promise<string> {
 }
 
 describe('listagem e leitura de missões', () => {
-  it('lista as 12 missões publicadas com disponibilidade calculada', async () => {
+  it('lista todas as missões publicadas do catálogo com disponibilidade calculada', async () => {
     const { client } = await registerPlayer(env.app, 'lista');
     const r = await client.get('/api/missions');
     expect(r.status).toBe(200);
-    expect(r.body).toHaveLength(12);
+    expect(r.body).toHaveLength(MISSIONS.length);
     const m01 = r.body.find((m: any) => m.id === M01);
     expect(m01).toMatchObject({ available: true, completed: false, lastOutcome: null, missing: [] });
     const m02 = r.body.find((m: any) => m.id === 'm02-reconhecer-estrutura');
@@ -52,7 +52,7 @@ describe('listagem e leitura de missões', () => {
     const { client } = await registerPlayer(env.app, 'naopub');
     await env.db.query(`UPDATE missions SET status = 'RASCUNHO' WHERE id = 'm12-comunicacao-ocorrencia'`);
     try {
-      expect((await client.get('/api/missions')).body).toHaveLength(11);
+      expect((await client.get('/api/missions')).body).toHaveLength(MISSIONS.length - 1);
       expect((await client.get('/api/missions/m12-comunicacao-ocorrencia')).status).toBe(404);
       expect((await client.post('/api/missions/m12-comunicacao-ocorrencia/runs')).status).toBe(404);
     } finally {

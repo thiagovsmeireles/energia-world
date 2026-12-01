@@ -10,6 +10,7 @@ const KEYS: [string, string][] = [
   ['L', 'Biblioteca técnica'],
   ['B', 'Loja de campo'],
   ['P', 'Meu personagem'],
+  ['N', 'Ativar ou desativar o áudio'],
   ['Esc', 'Fechar o painel aberto'],
 ];
 

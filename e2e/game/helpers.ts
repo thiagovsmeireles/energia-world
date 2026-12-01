@@ -37,6 +37,7 @@ export async function openWorld(page: Page, query = ''): Promise<void> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
+  page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
   await page.goto(`/?sandbox=1${query}`);
   try {
     await page.waitForFunction(() => (window as unknown as { __ENERGIA__?: { state(): { scene: string } } }).__ENERGIA__?.state().scene === 'world', null, { timeout: 60_000 });

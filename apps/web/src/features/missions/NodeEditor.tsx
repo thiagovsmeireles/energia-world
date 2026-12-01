@@ -162,7 +162,7 @@ function ChoiceEditor({
   );
 }
 
-/** Editor do nó selecionado: diálogo, objetivo, decisão (com opções) ou fim. */
+/** Editor dos nós de conteúdo e ramificação da missão. */
 export function NodeEditor({
   mission,
   node,
@@ -247,6 +247,59 @@ export function NodeEditor({
             <Field label="Enunciado da decisão" required className="span-2">
               <textarea className="ew-textarea" rows={3} value={node.prompt} onChange={(e) => update({ ...node, prompt: e.target.value })} />
             </Field>
+          </>
+        ) : null}
+
+        {node.type === 'checklist' ? (
+          <>
+            <Field label="Descrição do checklist" required className="span-2">
+              <textarea className="ew-textarea" rows={2} value={node.text} onChange={(e) => update({ ...node, text: e.target.value })} />
+            </Field>
+            <Field label="Itens (um por linha)" required className="span-2" hint="Cada linha vira um alvo visitável. Use identificador | descrição | alvo.">
+              <textarea className="ew-textarea mono" rows={5} value={node.items.map((item) => `${item.id} | ${item.text} | ${item.action.target}`).join('\n')} onChange={(e) => {
+                const items = e.target.value.split('\n').filter(Boolean).map((line, i) => {
+                  const [id, text, target] = line.split('|').map((part) => part.trim());
+                  return { id: id || `item${i + 1}`, text: text || '', action: { kind: 'visit' as const, target: target || '' } };
+                });
+                update({ ...node, items });
+              }} />
+            </Field>
+            <Field label="Mínimo necessário" hint="Vazio exige todos os itens.">
+              <input className="ew-input" type="number" min={1} max={node.items.length || 1} value={node.required ?? ''} onChange={(e) => update({ ...node, required: e.target.value ? Number(e.target.value) : undefined })} />
+            </Field>
+            <Field label="Dica (opcional)"><input className="ew-input" value={node.hint ?? ''} onChange={(e) => update({ ...node, hint: e.target.value })} /></Field>
+            <NextSelect mission={mission} value={node.next} onChange={(v) => update({ ...node, next: v })} />
+          </>
+        ) : null}
+
+        {node.type === 'quiz' ? (
+          <>
+            <Field label="Quem apresenta (opcional)"><input className="ew-input" value={node.speaker ?? ''} onChange={(e) => update({ ...node, speaker: e.target.value })} /></Field>
+            <Field label="Pontos"><input className="ew-input" type="number" min={0} value={node.points} onChange={(e) => update({ ...node, points: Number(e.target.value) })} /></Field>
+            <Field label="Pergunta" required className="span-2"><textarea className="ew-textarea" rows={3} value={node.prompt} onChange={(e) => update({ ...node, prompt: e.target.value })} /></Field>
+            <Field label="Alternativas (uma por linha; prefixe a correta com *)" required className="span-2">
+              <textarea className="ew-textarea" rows={4} value={node.options.map((option) => `${option.id === node.answer ? '* ' : ''}${option.id} | ${option.text}`).join('\n')} onChange={(e) => {
+                const parsed = e.target.value.split('\n').filter(Boolean).map((line, i) => {
+                  const correct = line.trimStart().startsWith('*');
+                  const [id, text] = line.replace(/^\s*\*\s*/, '').split('|').map((part) => part.trim());
+                  return { option: { id: id || String.fromCharCode(97 + i), text: text || '' }, correct };
+                });
+                update({ ...node, options: parsed.map((p) => p.option), answer: parsed.find((p) => p.correct)?.option.id ?? parsed[0]?.option.id ?? '' });
+              }} />
+            </Field>
+            <Field label="Explicação" required className="span-2"><textarea className="ew-textarea" rows={2} value={node.explanation} onChange={(e) => update({ ...node, explanation: e.target.value })} /></Field>
+            <Field label="Competência"><select className="ew-select" value={node.competency ?? ''} onChange={(e) => update({ ...node, competency: (e.target.value || undefined) as Competency | undefined })}><option value="">Nenhuma</option>{COMPETENCIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field>
+            <Field label="Documento de referência"><input className="ew-input" value={node.reference ?? ''} onChange={(e) => update({ ...node, reference: e.target.value || undefined })} /></Field>
+            <NextSelect mission={mission} value={node.next} onChange={(v) => update({ ...node, next: v })} />
+          </>
+        ) : null}
+
+        {node.type === 'ramo' ? (
+          <>
+            <Field label="Casos (um por linha)" className="span-2" hint="flag | próximo nó | absent (opcional). O primeiro caso correspondente vence.">
+              <textarea className="ew-textarea mono" rows={4} value={node.cases.map((c) => `${c.flag} | ${c.next} | ${c.absent ? 'absent' : ''}`).join('\n')} onChange={(e) => update({ ...node, cases: e.target.value.split('\n').filter(Boolean).map((line) => { const [flag, next, absent] = line.split('|').map((part) => part.trim()); return { flag: flag || '', next: next || '', ...(absent === 'absent' ? { absent: true } : {}) }; }) })} />
+            </Field>
+            <NextSelect mission={mission} value={node.next} label="Próximo nó padrão" onChange={(v) => update({ ...node, next: v })} />
           </>
         ) : null}
 

@@ -9,6 +9,7 @@ import { vitals } from '../../core/vitals';
 import { audio } from '../../audio/AudioService';
 import { api } from '../../net/api';
 import { multiplayer } from '../../net/multiplayer';
+import { mountAudioToggle } from './audioToggle';
 import { openLoginModal, openRegisterModal } from './authModals';
 import { openCharacterModal } from './character';
 import { Modal, button, el, hasOpenModal, toast } from './dom';
@@ -188,7 +189,7 @@ function missionCard(): void {
   } else {
     hud.setMission({
       title: mission.name,
-      text: node.text,
+      text: 'text' in node ? node.text : 'prompt' in node ? node.prompt : '',
       actionLabel: 'Ver resultado',
       onAction: () => openMissionsPanel(root(), { onClose: missionCard }),
     });
@@ -323,6 +324,7 @@ export function mountGameShell() {
   if (mounted) return;
   mounted = true;
   ensureShellStyles();
+  mountAudioToggle(root());
   installPlatformSync();
   initChatLog();
 

@@ -1,5 +1,6 @@
 import type { CharacterAppearance, RegionId } from '@energia/shared';
 import type { NpcDef } from '@energia/game-core';
+import type { CharacterArtStyle } from './character/draw';
 
 /** Cor do distintivo por região do NPC (identidade visual do ambiente em que atua). */
 const BADGE_BY_REGION: Record<RegionId, string> = {
@@ -28,7 +29,13 @@ export function npcAppearance(n: NpcDef): CharacterAppearance {
   return {
     ...n.appearance,
     teamBadge: n.id === 'bel' ? '#2BB673' : BADGE_BY_REGION[n.region],
-    ppe: { helmet: true, boots: true, gloves: true, glasses: n.id === 'tst' || n.id === 'engenheiro' || n.id === 'bel' },
+    ppe: { helmet: true, boots: true, gloves: n.id !== 'bel', glasses: n.id === 'tst' || n.id === 'engenheiro' },
     tool: TOOL_BY_ROLE[n.id] ?? 'prancheta',
   };
+}
+
+/** A Dra. Bel tem um visual clínico próprio, diferente dos NPCs de campo. */
+export function npcArtStyle(n: NpcDef): CharacterArtStyle {
+  if (n.id !== 'bel') return {};
+  return { noHelmet: true, headphones: true, fringe: true, doctorCoat: true, hairColor: '#b55222' };
 }

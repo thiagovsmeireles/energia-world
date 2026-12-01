@@ -1,7 +1,7 @@
 import type { DirKeys } from '../../core/input';
 
 /**
- * Controles de toque no visual Stardew Valley (madeira chanfrada e latão quente)
+ * Controles de toque no visual pixel próprio (madeira chanfrada e latão quente)
  * para andar, correr e interagir sem depender de teclado no celular.
  */
 export class TouchControls {

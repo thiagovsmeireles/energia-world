@@ -5,11 +5,11 @@ import type { Dispatch } from 'react';
 import { Icon } from '../../components/Icon';
 import { NODE_TYPE_LABELS, type EditorAction, type NodeType } from '../../lib/missionEditor';
 
-const ADD_TYPES: NodeType[] = ['dialogo', 'objetivo', 'decisao', 'fim'];
+const ADD_TYPES: NodeType[] = ['dialogo', 'objetivo', 'decisao', 'checklist', 'quiz', 'ramo', 'fim'];
 
 function summary(mission: Mission, id: string): string {
   const n = mission.nodes[id]!;
-  const text = n.type === 'decisao' ? n.prompt : n.text;
+  const text = n.type === 'decisao' || n.type === 'quiz' ? n.prompt : n.type === 'ramo' ? n.cases.map((c) => c.flag).join(', ') : n.text;
   return text.trim() ? (text.length > 48 ? `${text.slice(0, 47)}…` : text) : 'sem texto';
 }
 

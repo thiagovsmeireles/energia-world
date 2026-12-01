@@ -79,6 +79,10 @@ export interface PlayerProgress {
   unlocks: string[];
   /** Nível por item de upgrade (itemId -> nível). */
   upgrades: Record<string, number>;
+  /** Medalhas de trilha concedidas pelo servidor (ids). Ausente em contas antigas = nenhuma. */
+  medals?: string[];
+  /** Desafios diários/semanais já premiados, no formato "<desafio>@<período>" (últimos 200). */
+  challengeClaims?: string[];
 }
 
 export interface UserPublic {

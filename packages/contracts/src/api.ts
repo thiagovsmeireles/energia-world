@@ -352,12 +352,28 @@ export interface MissionSummary {
 export interface PlayerChoice {
   id: string;
   text: string;
+  /** Opção só liberada com esta pista/flag (ids; o gabarito — segurança, pontos — nunca vai ao jogador). */
+  requiresClue?: string;
+  requiresFlag?: string;
 }
+
+/** Pista como o jogador a vê antes de coletá-la (sem o texto, que pode entregar a resposta). */
+export interface PlayerClueRef { id: string; title: string }
+/** Pista coletada, com texto completo (vem do servidor depois da coleta). */
+export interface ClueInfo { id: string; title: string; text: string }
 
 export type PlayerMissionNode =
   | Extract<MissionNode, { type: 'dialogo' }>
-  | Extract<MissionNode, { type: 'objetivo' }>
+  | (Omit<Extract<MissionNode, { type: 'objetivo' }>, 'clue'> & { clue?: PlayerClueRef })
   | { id: string; type: 'decisao'; speaker?: string; prompt: string; choices: PlayerChoice[] }
+  | {
+      id: string; type: 'checklist'; text: string; hint?: string; next: string; required?: number;
+      items: { id: string; text: string; action: { kind: 'talk' | 'visit' | 'inspect' | 'interact' | 'read'; target: string }; clue?: PlayerClueRef }[];
+    }
+  /** Quiz sem gabarito: resposta, explicação e pontos só chegam depois de responder (StepResponse.log). */
+  | { id: string; type: 'quiz'; speaker?: string; prompt: string; options: { id: string; text: string }[] }
+  /** Ramificação automática: nunca é o nó atual do jogador; chega sem casos. */
+  | { id: string; type: 'ramo' }
   | Extract<MissionNode, { type: 'fim' }>;
 
 /** Missão publicada como o jogador a recebe: mesma estrutura de Mission, decisões sem gabarito. */
@@ -366,6 +382,8 @@ export type PlayerMission = Omit<Mission, 'nodes'> & { nodes: Record<string, Pla
 export interface StartRunResponse {
   runId: string;
   run: MissionRun;
+  /** Pistas já coletadas nesta execução (texto completo). */
+  clues?: ClueInfo[];
 }
 
 export type RunResponse = StartRunResponse;
@@ -393,6 +411,10 @@ export interface StepResponse {
   matched?: boolean;
   /** Para passos 'choose': registro educativo da decisão (feedback, segurança). */
   log?: DecisionLog;
+  /** Pistas coletadas neste passo. */
+  gained?: ClueInfo[];
+  /** Todas as pistas coletadas na execução. */
+  clues?: ClueInfo[];
   /** Presente quando a execução saiu de ATIVA (SUCESSO, PARCIAL ou INTERROMPIDA). Resultado já persistido. */
   finished?: FinishedRun;
 }

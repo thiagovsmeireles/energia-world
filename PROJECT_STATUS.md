@@ -10,18 +10,18 @@
 - [ ] **FASE 3 — APRENDIZAGEM** (parcial: motor de missão e biblioteca conectados ao cliente; faltam anexos e E2E autenticado do percurso completo)
 - [ ] **FASE 4 — MULTIPLAYER** (parcial: servidor Colyseus, autenticação e adaptador de cliente existem; integração de sessão/movimento não comprovada na experiência)
 - [ ] **FASE 5 — GESTÃO** (parcial: módulos do portal/API existem; validação final integrada pendente)
-- [ ] **FASE 6 — QUALIDADE E ENTREGA + DEPLOY GITHUB PAGES** (parcial: build e testes focados do cliente passaram; suíte integral ainda falha, deploy não validado)
+- [ ] **FASE 6 — QUALIDADE E ENTREGA + DEPLOY GITHUB PAGES** (parcial: typecheck e builds passaram; suíte unitária 450/450; 42 E2E executados e seis falhas iniciais corrigidas e revalidadas em rodadas direcionadas; deploy ainda não configurado)
 
 ## Decisões Arquiteturais Registradas
 1. **Execução PowerShell no Windows:** Identificado bloqueio de `npm.ps1` por ExecutionPolicy; adotado `npm.cmd` / `npx.cmd` nos fluxos de automação sem alterar políticas globais da máquina.
 2. **Persistência Resiliente Dual-Mode:** `apps/api` implementa suporte a PostgreSQL (`pg`) com migração SQL completa e repositório persistente local em arquivo JSON transacional como fallback automático quando PostgreSQL externo não está em execução local.
 3. **Tempo Real Dual-Mode:** `apps/multiplayer` utiliza Colyseus + WebSocket com adaptador Redis opcional e presença local automática, garantindo multiplayer real validado no servidor.
-4. **Deploy GitHub Pages:** Configuração de build estático integrado (`scripts/build-ghpages.mjs`) publicando o jogo completo em Phaser 3 na raiz e o Painel Administrativo/Portal Web em `/portal/`, com créditos dedicados a **Thiago Meireles**.
+4. **Deploy GitHub Pages:** não configurado no repositório. Não há workflow em `.github/workflows`, script `scripts/build-ghpages.mjs` nem `base` do Vite para Pages de projeto. Pages só hospedaria o bundle estático do jogo; não hospeda o portal Next.js dinâmico, API Fastify, PostgreSQL, uploads persistentes ou Colyseus.
 
 ## Auditoria do prompt mestre (2026-12-01)
 - Checklist detalhado: `docs/product/MASTER_PROMPT_CHECKLIST.md`.
 - A interface integrada já cobre login/cadastro, personagem, HUD e painéis de missão/biblioteca; falta validar o percurso E2E autenticado com conta real e primeira missão.
 - Corrigida a duplicidade entre migrations `002` com campos `username`/`sector`; validação/índice de setor ficam em `003_sector_constraints.sql`.
-- Verificação da API após correções: 9 arquivos, 95 testes passaram. Typecheck global e build do jogo passaram.
-- E2E focado passou para controles móveis, interação com NPC e entrada na biblioteca pela porta. A suíte monorepo integral ainda não foi repetida após as correções; a rodada anterior teve falhas de inicialização ligadas à migration duplicada e timeout de 10s no servidor multiplayer.
+- Verificação atual: typecheck e build globais passaram; 40 arquivos e 450 testes unitários passaram. A rodada de 42 E2E encontrou seis casos falhos, que passaram em reexecuções focadas depois dos ajustes; a suíte E2E integral ainda precisa ser repetida.
 - Corrigidos o helper DOM de `autocomplete`, a duplicidade das migrations e a camada HUD que interceptava cliques no canvas.
+- Corrigido o erro de inicialização do campo apelido, adicionada edição no portal para nós checklist/quiz/ramo e ajustada a sobreposição do HUD interno.

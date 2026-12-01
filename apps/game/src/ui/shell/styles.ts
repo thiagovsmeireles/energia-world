@@ -1,6 +1,8 @@
+import { ensureTheme } from '../theme/theme';
+
 let installed = false;
 
-/** Estilos da interface do ENERGIA WORLD no padrão Stardew Valley (madeira chanfrada + pergaminho). */
+/** Estilos da interface do ENERGIA WORLD no padrão jogo de fazenda cozy (madeira chanfrada + pergaminho). */
 export function ensureShellStyles() {
   if (installed) return;
   installed = true;
@@ -47,7 +49,7 @@ html.ew-touch .ew-touch-only{display:flex!important}
 .ew-shell-account{display:flex;gap:8px;width:100%}
 .ew-shell-account .ew-btn{flex:1}
 
-/* Botões estilo placa de madeira / latão Stardew */
+/* Botões estilo placa de madeira / latão pixel */
 .ew-btn{
   display:inline-flex;align-items:center;gap:6px;justify-content:center;
   border:2px solid #2b180a;background:linear-gradient(180deg,#f6e6c5,#dfc18a);color:#2b180a;
@@ -67,7 +69,7 @@ html.ew-touch .ew-touch-only{display:flex!important}
 .ew-btn--block{width:100%}
 .ew-btn-icon{display:inline-flex;align-items:center;font-size:15px;line-height:1}
 
-/* Scrollbar personalizada Stardew */
+/* Scrollbar personalizada pixel */
 .ew-modal ::-webkit-scrollbar{width:10px;height:10px}
 .ew-modal ::-webkit-scrollbar-track{background:#dec089;border-left:1px solid #b6884c}
 .ew-modal ::-webkit-scrollbar-thumb{background:#8f4f22;border:2px solid #dec089;border-radius:4px}
@@ -120,7 +122,7 @@ html.ew-touch .ew-touch-only{display:flex!important}
 .ew-form-error{background:#fde1dc;border:2px solid #b83331;border-left-width:5px;padding:8px 10px;border-radius:4px;color:#631210;font-size:12px;font-weight:700}
 .ew-form-ok{background:#daf3e2;border:2px solid #268f52;border-left-width:5px;padding:8px 10px;border-radius:4px;color:#114626;font-size:12px;font-weight:700}
 
-/* HUD principal no mundo (estilo placa Stardew) */
+/* HUD principal no mundo (estilo placa pixel) */
 .ew-hud{position:fixed;inset:0;z-index:20;pointer-events:none;font-family:system-ui,'Segoe UI',Roboto,sans-serif}
 .ew-hud>*{pointer-events:auto}
 .ew-hud-card{
@@ -161,7 +163,7 @@ html.ew-touch .ew-touch-only{display:flex!important}
 }
 .ew-vital-snack-btn:hover{filter:brightness(1.06)}
 
-.ew-hud-actions{position:absolute;top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:min(540px,60vw)}
+.ew-hud-actions{position:absolute;top:12px;right:78px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:min(540px,60vw)}
 .ew-hud-actions .ew-btn{
   padding:6px 10px;font-size:12px;
   background:linear-gradient(180deg,#7c421b,#592d10);color:#fff5dc;border-color:#2b180a;
@@ -235,7 +237,7 @@ html.ew-touch .ew-touch-only{display:flex!important}
   background:#fce2c4;border:2px solid #d96b1f;color:#783307;border-radius:4px;padding:3px 7px;margin-bottom:8px}
 .ew-empty{padding:20px;text-align:center;color:var(--ew-muted);font-size:12px;border:2px dashed #b6884c;border-radius:5px;background:rgba(255,247,228,.55)}
 
-/* Codex / Manual Técnico (Stardew Valley Livro de Campo) */
+/* Codex / Manual Técnico (jogo de fazenda cozy Livro de Campo) */
 .ew-modal--codex{
   width:min(1160px,96vw);height:min(88vh,740px);border-radius:6px;
   border:4px solid #2b180a;
@@ -545,6 +547,8 @@ html.ew-touch .ew-touch-only{display:flex!important}
 .ew-objective{background:#dcecfb;border:2px solid #246eb9;border-radius:5px;padding:11px 13px}
 .ew-objective h4{font-size:13px;font-weight:900;margin-bottom:3px;color:#113d69}
 .ew-objective p{font-size:12px;color:#25496d}
+.ew-checklist{display:flex;flex-direction:column;gap:7px;margin:9px 0}
+.ew-checklist-item{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;padding:8px;background:#ffffff80;border:1px solid #246eb94d;border-radius:5px;color:#113d69;font-size:12px}
 .ew-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px;margin:8px 0}
 .ew-kv dt{color:var(--ew-muted)}
 .ew-kv dd{margin:0;font-weight:800}
@@ -604,6 +608,7 @@ html.ew-touch .ew-touch-only{display:flex!important}
   .ew-xp{width:56px}
 }
 @media (pointer:coarse){
+  .ew-hud-actions{right:64px!important}
   .ew-hud-card{top:8px;left:8px;max-width:min(54vw,290px);padding:5px 7px;gap:6px}
   .ew-hud-avatar{width:30px;height:30px}
   .ew-hud-name{font-size:12px;max-width:130px}
@@ -622,4 +627,5 @@ html.ew-touch .ew-touch-only{display:flex!important}
 }
 `;
   document.head.appendChild(style);
+  ensureTheme(); // o tema entra depois e sobrescreve molduras, botões e tipografia
 }

@@ -9,6 +9,8 @@ const assetsDir = path.resolve(here, '../../assets');
 
 export default defineConfig({
   root: here,
+  // Pages de projeto publica em /<repo>/; desenvolvimento local mantém a raiz.
+  base: process.env.VITE_BASE_PATH ?? '/',
   // Os arquivos públicos vêm de assets/ (via plugin), não de apps/game/public.
   publicDir: false,
   server: { host: '127.0.0.1', port: 5173, strictPort: true },

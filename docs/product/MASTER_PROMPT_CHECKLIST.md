@@ -34,8 +34,8 @@ Auditoria do prompt enviado pelo Thiago em 01/12/2026. Status avalia o produto n
 
 - [x] Documentação de execução e arquitetura do cliente disponível em `docs/technical/game.md`.
 - [ ] `PROJECT_STATUS.md` atualizado com o estado real e lacunas do prompt mestre.
-- [ ] Suíte integral verde. API: 95/95 testes passaram. Typecheck global e build do jogo passaram. E2E focado passou em controles móveis, NPC e porta da biblioteca. Na suíte monorepo anterior, 240 testes passaram e 97 foram ignorados; ainda houve timeout ao iniciar um teste multiplayer.
-- [ ] Fluxo de produção/deploy verificado (GitHub Pages e serviços com API persistente): configuração existe, mas não foi validada nesta auditoria.
+- [ ] Validação atual: typecheck e build globais passaram; 40 arquivos e 450 testes unitários passaram; E2E completo (42 casos) teve seis falhas iniciais. As seis foram corrigidas e passaram em reexecuções focadas; a suíte integral não foi repetida após essas correções.
+- [ ] Fluxo de produção/deploy: ainda sem workflow ou script do GitHub Pages. Auditoria atual: typecheck e build globais passaram, 450 testes unitários passaram; 42 E2E rodaram e os seis casos inicialmente falhos passaram em reexecuções focadas após correções.
 
 ## Correções feitas nesta auditoria
 
@@ -44,6 +44,8 @@ Auditoria do prompt enviado pelo Thiago em 01/12/2026. Status avalia o produto n
 - Fixtures de autenticação atualizados para o contrato de cadastro por usuário/senha. API verificada: 9 arquivos, 95 testes passaram.
 - Ativada a interface integrada no ponto de entrada: autenticação, personagem, HUD, missões, biblioteca, loja, chat e multiplayer.
 - Criados controles móveis com joystick/setas/interação/corrida e corrigido o HUD que interceptava cliques no canvas.
+- Corrigido erro de ordem de inicialização do campo de apelido e renderização/autoria dos novos nós checklist, quiz e ramificação.
+- Corrigida camada do HUD do interior sobre as ações do jogador e removido o 404 de favicon que aparecia no teste de navegador.
 
 ## Próximo bloqueio de produto
 

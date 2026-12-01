@@ -1,4 +1,5 @@
 import { gameApi } from '../../core/gameApi';
+import { pixelIcon, type PixelIconName } from './pixelIcons';
 
 /** Utilidades DOM da interface do jogo (sem framework). */
 
@@ -159,7 +160,8 @@ export class Modal {
     if (opts.eyebrow) header.append(el('p', { class: 'ew-eyebrow', text: opts.eyebrow }));
     header.append(el('h2', { class: 'ew-modal-title', text: opts.title }));
     if (opts.subtitle) header.append(el('p', { class: 'ew-modal-sub', text: opts.subtitle }));
-    const closeBtn = el('button', { class: 'ew-modal-close', type: 'button', ariaLabel: 'Fechar', text: '✕' });
+    const closeBtn = el('button', { class: 'ew-modal-close', type: 'button', ariaLabel: 'Fechar' });
+    closeBtn.append(pixelIcon('close', 16));
     closeBtn.addEventListener('click', () => this.close());
     header.append(closeBtn);
 
@@ -212,6 +214,8 @@ export class Modal {
   }
 }
 
+const TOAST_ICON: Record<'info' | 'success' | 'warn' | 'error', PixelIconName> = { info: 'info', success: 'check', warn: 'warn', error: 'error' };
+
 let toastRoot: HTMLElement | null = null;
 
 export function toast(text: string, kind: 'info' | 'success' | 'warn' | 'error' = 'info', ms = 4200) {
@@ -220,7 +224,7 @@ export function toast(text: string, kind: 'info' | 'success' | 'warn' | 'error' 
     toastRoot.setAttribute('aria-live', 'polite');
     (document.getElementById('ui-root') ?? document.body).append(toastRoot);
   }
-  const item = el('div', { class: `ew-toast ew-toast--${kind}`, role: 'status' }, el('span', { class: 'ew-toast-dot', 'aria-hidden': 'true' } as Attrs), el('span', { text }));
+  const item = el('div', { class: `ew-toast ew-toast--${kind}`, role: 'status' }, el('span', { class: 'ew-toast-icon', ariaHidden: 'true' }, pixelIcon(TOAST_ICON[kind], 16)), el('span', { text }));
   toastRoot.append(item);
   setTimeout(() => {
     item.classList.add('ew-toast--out');

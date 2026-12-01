@@ -3,9 +3,21 @@
 > Contrato de convivência entre agentes/humanos trabalhando ao mesmo tempo no repositório.
 > Atualizado em 2026-12-01. **Leia antes de editar.**
 
-## 1. Áreas em edição por outro agente (NÃO EDITAR)
+## 0. Rodada atual (2026-12-01, tarde) — substitui as seções 1 e 2
 
-Enquanto este documento estiver válido, o agente que trabalha no mundo/interiores é dono de:
+A sessão anterior foi encerrada; as regras abaixo valem até nova atualização.
+
+| Agente | Dono de |
+|---|---|
+| **visual** | `apps/game/**` (exceto as linhas do agente missões), `assets/**`, `e2e/game/**` (exceto `missions*.spec.ts`), `docs/technical/game.md` |
+| **missões** | `packages/**`, `apps/api/**`, `apps/multiplayer/test/**`, `apps/web/**` (só editor de missões), `apps/game/src/ui/shell/missionRunner.ts`, `apps/game/src/ui/shell/panels/missions.ts`, novos `apps/game/src/ui/shell/panels/journal*.ts` e `apps/game/src/world/MissionMarkers.ts`, métodos novos em `apps/game/src/net/api.ts`, `e2e/game/missions*.spec.ts`, `docs/technical/missions.md`, `docs/technical/api.md` |
+
+Integração entre os dois: por `gameEvents`/`gameApi`. Se uma linha de registro em `WorldScene.ts`
+ou `hud.ts` for inevitável, releia o arquivo imediatamente antes de editar e mantenha a mudança mínima.
+
+## 1. (Histórico) Áreas da rodada anterior
+
+O agente que trabalhava no mundo/interiores era dono de:
 
 - `apps/game/src/scenes/WorldScene.ts`
 - `apps/game/src/world/BuildingInterior.ts`

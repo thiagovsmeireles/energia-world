@@ -31,6 +31,15 @@ interface Pose {
   shake?: number;
 }
 
+export interface CharacterArtStyle {
+  /** Ajustes visuais locais de NPC, sem alterar o modelo de aparência salvo na API. */
+  noHelmet?: boolean;
+  headphones?: boolean;
+  fringe?: boolean;
+  doctorCoat?: boolean;
+  hairColor?: string;
+}
+
 const ARM_DOWN: Arm = { hx: 0, hy: 11 };
 
 function poseFor(anim: CharAnim, i: number, side: boolean): Pose {
@@ -93,14 +102,16 @@ function poseFor(anim: CharAnim, i: number, side: boolean): Pose {
 interface Look {
   skin: Color[]; hair: Color[]; helmet: Color[]; uniform: Color[]; pants: Color[]; boots: Color[]; badge: Color[];
   gloves: Color[]; hairStyle: string; glasses: boolean; hasGloves: boolean; tool: string; stripe: Color; stripeHi: Color;
+  noHelmet: boolean; headphones: boolean; fringe: boolean; doctorCoat: boolean;
 }
 
-function lookOf(a: CharacterAppearance): Look {
+function lookOf(a: CharacterAppearance, style: CharacterArtStyle = {}): Look {
   const pick = <T>(arr: readonly T[], i: number) => arr[i] ?? arr[0]!;
   const uniform = ramp(pick(PALETTES.uniform, a.uniform));
+  const hair = style.hairColor ? ramp(hex(style.hairColor)) : ramp(pick(PALETTES.hairColor, a.hairColor));
   return {
     skin: ramp(pick(PALETTES.skin, a.skin)),
-    hair: ramp(pick(PALETTES.hairColor, a.hairColor)),
+    hair,
     helmet: ramp(pick(PALETTES.helmet, a.helmet)),
     uniform,
     pants: uniform.map((c) => mix(c, INK, 0.28)),
@@ -113,6 +124,10 @@ function lookOf(a: CharacterAppearance): Look {
     tool: a.tool,
     stripe: DETAIL.reflective,
     stripeHi: DETAIL.reflectiveHi,
+    noHelmet: style.noHelmet ?? false,
+    headphones: style.headphones ?? false,
+    fringe: style.fringe ?? false,
+    doctorCoat: style.doctorCoat ?? false,
   };
 }
 
@@ -180,6 +195,16 @@ const withDim = (c: Color) => ((c & 0xffffff00) | 140) >>> 0;
 
 function drawHairFront(r: Raster, cx: number, y: number, L: Look) {
   const h = L.hair;
+  if (L.fringe) {
+    rect(r, cx - 6, y + 1, 12, 3, h[2]!);
+    rect(r, cx - 5, y + 3, 4, 2, h[2]!);
+    rect(r, cx - 1, y + 3, 4, 1, h[1]!);
+    rect(r, cx + 2, y + 3, 3, 2, h[2]!);
+    px(r, cx - 4, y + 1, h[3]!); px(r, cx + 2, y + 1, h[3]!);
+    rect(r, cx - 7, y + 3, 2, 7, h[2]!);
+    rect(r, cx + 5, y + 3, 2, 7, h[2]!);
+    return;
+  }
   switch (L.hairStyle) {
     case 'Raspado': return;
     case 'Médio': rect(r, cx - 6, y + 2, 2, 5, h[2]!); rect(r, cx + 4, y + 2, 2, 5, h[2]!); px(r, cx - 6, y + 2, h[3]!); break;
@@ -220,6 +245,45 @@ function drawHelmet(r: Raster, cx: number, y: number, L: Look, view: 'front' | '
   if (view === 'back') rect(r, cx - 5, y + 6, 11, 1, h[0]!);
 }
 
+function drawHeadphones(r: Raster, cx: number, y: number, L: Look, view: 'front' | 'back' | 'side') {
+  if (!L.headphones) return;
+  const black = hex('#17191d');
+  const edge = hex('#343a40');
+  const shine = hex('#747d82');
+  if (view === 'side') {
+    rect(r, cx - 7, y + 2, 3, 8, black);
+    rect(r, cx - 6, y + 3, 1, 5, edge);
+    rect(r, cx - 6, y + 5, 1, 2, shine);
+    rect(r, cx - 5, y, 7, 2, black);
+    px(r, cx - 3, y, edge);
+    return;
+  }
+  rect(r, cx - 5, y, 10, 2, black);
+  rect(r, cx - 4, y - 1, 8, 1, edge);
+  rect(r, cx - 9, y + 3, 3, 7, black);
+  rect(r, cx + 6, y + 3, 3, 7, black);
+  rect(r, cx - 8, y + 4, 1, 4, shine);
+  rect(r, cx + 7, y + 4, 1, 4, edge);
+  px(r, cx - 7, y + 6, edge);
+  px(r, cx + 7, y + 6, shine);
+}
+
+function drawDoctorBlouse(r: Raster, cx: number, y: number, L: Look, side = false) {
+  if (!L.doctorCoat) return;
+  const green = ramp(hex('#13a765'));
+  if (side) {
+    rect(r, cx + 1, y + 3, 2, 7, green[2]!);
+    px(r, cx + 1, y + 4, green[4]!);
+    return;
+  }
+  rect(r, cx - 2, y + 3, 4, 8, green[2]!);
+  rect(r, cx - 1, y + 3, 1, 7, green[4]!);
+  rect(r, cx + 1, y + 3, 1, 7, green[1]!);
+  // Jaleco aberto: lapelas claras emolduram a blusa verde.
+  rect(r, cx - 4, y + 2, 2, 7, L.uniform[3]!);
+  rect(r, cx + 3, y + 2, 2, 7, L.uniform[1]!);
+}
+
 function drawFront(r: Raster, L: Look, p: Pose, up: boolean, anim: CharAnim) {
   const cx = 16;
   const b = p.bob + (p.shake ?? 0) * 0;
@@ -251,7 +315,8 @@ function drawFront(r: Raster, L: Look, p: Pose, up: boolean, anim: CharAnim) {
   rect(r, 9 + sx, 18 + b, 14, 2, L.uniform[2]!);
   rect(r, 9 + sx, 18 + b, 1, 2, L.uniform[3]!);
   rect(r, 22 + sx, 18 + b, 1, 2, L.uniform[1]!);
-  stripes(r, 10 + sx, 12, [22 + b, 26 + b], L);
+  if (!L.doctorCoat) stripes(r, 10 + sx, 12, [22 + b, 26 + b], L);
+  drawDoctorBlouse(r, 16 + sx, 18 + b, L);
   rect(r, 10 + sx, 29 + b, 12, 2, hex('#2a2420')); // cinto
   px(r, 15 + sx, 29 + b, hex('#b99a3c')); px(r, 16 + sx, 29 + b, hex('#b99a3c'));
   if (!up) {
@@ -278,13 +343,15 @@ function drawFront(r: Raster, L: Look, p: Pose, up: boolean, anim: CharAnim) {
       rect(r, 12 + sx, hy + 7, 8, 3, DETAIL.glassesFrame);
       rect(r, 13 + sx, hy + 8, 2, 1, DETAIL.glassesLens); rect(r, 17 + sx, hy + 8, 2, 1, DETAIL.glassesLens);
     }
-    drawHelmet(r, cx + sx, hy, L, 'front', true);
+    if (!L.noHelmet) drawHelmet(r, cx + sx, hy, L, 'front', true);
+    drawHeadphones(r, cx + sx, hy + 1, L, 'front');
   } else {
     block(r, 12 + sx, hy + 6, 8, 6, L.hair);
     rect(r, 13 + sx, hy + 11, 6, 1, L.skin[1]!);
     if (L.hairStyle === 'Médio' || L.hairStyle === 'Cacheado') rect(r, 11 + sx, hy + 6, 10, 6, L.hair[2]!);
     if (L.hairStyle === 'Preso') rect(r, 15 + sx, hy + 9, 2, 5, L.hair[2]!);
-    drawHelmet(r, cx + sx, hy, L, 'back', false);
+    if (!L.noHelmet) drawHelmet(r, cx + sx, hy, L, 'back', false);
+    drawHeadphones(r, cx + sx, hy + 1, L, 'back');
   }
   if (p.mark) drawAlertMark(r, 16 + sx, 1);
   // ferramenta
@@ -292,6 +359,7 @@ function drawFront(r: Raster, L: Look, p: Pose, up: boolean, anim: CharAnim) {
 }
 
 function drawToolFront(r: Raster, L: Look, p: Pose, arms: { x: number; hx: number; hy: number }[], up: boolean) {
+  if (L.doctorCoat) return;
   const a = arms[p.toolArm]!;
   const sy = 19 + p.bob;
   if (L.tool === 'prancheta' && !p.toolActive && p.toolArm === 1 && !up) {
@@ -345,7 +413,8 @@ function drawSide(r: Raster, L: Look, p: Pose, anim: CharAnim) {
   // mochila/cinto atrás + tronco
   block(r, 12 + sx, 18 + b, 9, 12, L.uniform);
   rect(r, 12 + sx, 18 + b, 9, 2, L.uniform[2]!);
-  stripes(r, 12 + sx, 9, [22 + b, 26 + b], L);
+  if (!L.doctorCoat) stripes(r, 12 + sx, 9, [22 + b, 26 + b], L);
+  drawDoctorBlouse(r, 16 + sx, 18 + b, L, true);
   rect(r, 12 + sx, 29 + b, 9, 2, hex('#2a2420'));
   px(r, 19 + sx, 29 + b, hex('#b99a3c'));
   rect(r, 13 + sx, 18 + b, 6, 1, mix(L.uniform[1]!, INK, 0.25));
@@ -364,7 +433,8 @@ function drawSide(r: Raster, L: Look, p: Pose, anim: CharAnim) {
   if (L.hairStyle === 'Médio') rect(r, 11 + sx, hy + 6, 3, 6, L.hair[2]!);
   rect(r, 14 + sx, hy + 10, 4, 1, L.skin[1]!);
   if (L.glasses) { rect(r, 16 + sx, hy + 7, 5, 3, DETAIL.glassesFrame); rect(r, 18 + sx, hy + 8, 2, 1, DETAIL.glassesLens); }
-  drawHelmet(r, cx + sx, hy, L, 'side', true);
+  if (!L.noHelmet) drawHelmet(r, cx + sx, hy, L, 'side', true);
+  drawHeadphones(r, cx + sx, hy + 1, L, 'side');
   // braço próximo (sobre o tronco)
   const near = p.arms[1];
   limb(r, 16 + sx, sy, 16 + near.hx + sx, sy + near.hy - 3, 4, L.uniform);
@@ -404,8 +474,8 @@ function mergeInto(dst: Raster, src: Raster) {
 }
 
 /** Gera a spritesheet completa (CHAR_COLS x CHAR_ROWS quadros) de uma aparência. */
-export function generateCharacterSheet(appearance: CharacterAppearance): MemoryRaster {
-  const L = lookOf(appearance);
+export function generateCharacterSheet(appearance: CharacterAppearance, style: CharacterArtStyle = {}): MemoryRaster {
+  const L = lookOf(appearance, style);
   const sheet = createRaster(CHAR_COLS * CHAR_W, CHAR_ROWS * CHAR_H);
   CHAR_DIRS.forEach((dir, row) => {
     for (const anim of CHAR_ANIM_NAMES) {
@@ -424,8 +494,8 @@ export function generateCharacterSheet(appearance: CharacterAppearance): MemoryR
 }
 
 /** Quadro único (prévia, testes, ícones). */
-export function generateCharacterFrame(appearance: CharacterAppearance, dir: Direction, anim: CharAnim, i: number): MemoryRaster {
-  return frameRaster(lookOf(appearance), dir, anim, i);
+export function generateCharacterFrame(appearance: CharacterAppearance, dir: Direction, anim: CharAnim, i: number, style: CharacterArtStyle = {}): MemoryRaster {
+  return frameRaster(lookOf(appearance, style), dir, anim, i);
 }
 
 /** Cor representativa do capacete (testes de EPI e minimapa). */

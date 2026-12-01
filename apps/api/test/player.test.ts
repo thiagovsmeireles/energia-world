@@ -1,3 +1,4 @@
+import { MISSIONS } from '@energia/missions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client, loginAs, makeEnv, registerPlayer, type TestEnv } from './helpers';
 
@@ -177,6 +178,6 @@ describe('seed', () => {
     const m = await env.db.query<{ name: string }>(`SELECT data->>'name' AS name FROM missions WHERE id = 'm01-boas-vindas'`);
     expect(m.rows[0]!.name).toBe('Nome editado');
     expect(before.find((r) => r.t === 'teams')!.n).toBe(3);
-    expect(before.find((r) => r.t === 'missions')!.n).toBe(12);
+    expect(before.find((r) => r.t === 'missions')!.n).toBe(MISSIONS.length);
   });
 });
