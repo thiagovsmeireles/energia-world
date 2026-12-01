@@ -6,3 +6,4 @@ export * from './vehicles';
 export * from './items';
 export * from './character';
 export * from './progression';
+export * from './economy';

@@ -1,45 +1,7 @@
-import { DEMO_CONTENT_SEAL } from '@energia/shared';
-import type { CategoryId, KnowledgeDoc } from './types';
-
-const T0 = '2026-11-01T12:00:00.000Z';
-const DEMO_SOURCE = 'Conteúdo demonstrativo ENERGIA WORLD — sem valor normativo. Substituir por documento oficial aprovado.';
-
-function doc(
-  id: string,
-  category: CategoryId,
-  title: string,
-  summary: string,
-  paragraphs: string[],
-  tags: string[],
-  related: { missions?: string[]; materials?: string[] } = {},
-): KnowledgeDoc {
-  const body = [DEMO_CONTENT_SEAL, '', ...paragraphs].join('\n\n');
-  return {
-    id,
-    category,
-    title,
-    summary,
-    body,
-    tags,
-    source: DEMO_SOURCE,
-    demo: true,
-    version: 1,
-    versions: [{ version: 1, title, summary, body, changedBy: 'Sistema (seed)', changedAt: T0, note: 'Versão demonstrativa inicial' }],
-    status: 'PUBLICADO',
-    technicalOwner: 'A designar pela Construtora Energia',
-    approvedAt: T0,
-    reviewDueAt: '2027-11-01T12:00:00.000Z',
-    history: [
-      { at: T0, by: 'Sistema (seed)', from: null, to: 'RASCUNHO', note: 'Criação demonstrativa' },
-      { at: T0, by: 'Sistema (seed)', from: 'RASCUNHO', to: 'PUBLICADO', note: 'Publicado apenas como demonstração da plataforma' },
-    ],
-    attachments: [],
-    relatedMissions: related.missions ?? [],
-    relatedMaterials: related.materials ?? [],
-    createdAt: T0,
-    updatedAt: T0,
-  };
-}
+import { makeDoc as doc } from './docFactory';
+import { EQUATORIAL_DOCS } from './equatorial';
+import { LIBRARY_DOCS } from './library';
+import type { KnowledgeDoc } from './types';
 
 /**
  * Conteúdo demonstrativo: conceitual e genérico, SEM parâmetros elétricos, tensões,
@@ -129,4 +91,6 @@ export const SEED_DOCS: KnowledgeDoc[] = [
       'O jogo acompanha seis competências educacionais e recomenda conteúdos da biblioteca quando identifica dificuldades.',
       'A progressão é desempenho educacional dentro do jogo e nunca autorização operacional.',
     ], ['trilhas', 'competências', 'progressão']),
+  ...EQUATORIAL_DOCS,
+  ...LIBRARY_DOCS,
 ];

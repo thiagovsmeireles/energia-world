@@ -5,9 +5,9 @@
   "type": "module",
   "description": "ENERGIA WORLD — portal e painel administrativo (Next.js)",
   "scripts": {
-    "dev": "next dev -p 3000 -H 127.0.0.1",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
-    "start": "next start -p 3000 -H 127.0.0.1",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --root ../.. apps/web",
     "test:e2e": "playwright test -c ../../e2e/web/playwright.config.ts"

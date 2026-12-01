@@ -35,7 +35,7 @@ describe('health', () => {
 describe('registro e login', () => {
   it('registra um colaborador, cria perfil e progresso', async () => {
     const anon = new Client(env.app);
-    const r = await anon.post('/api/auth/register', { email: 'Novo.Jogador@Teste.Invalid', password: PASSWORD, name: 'Novo Jogador', nickname: 'novo_jogador' });
+    const r = await anon.post('/api/auth/register', { username: 'novo_jogador', email: 'Novo.Jogador@Teste.Invalid', password: PASSWORD, name: 'Novo Jogador', nickname: 'novo_jogador' });
     expect(r.status).toBe(201);
     expect(r.body.user).toMatchObject({ role: 'COLABORADOR', nickname: 'novo_jogador', active: true });
     expect(r.body.token).toBeTruthy();
@@ -44,6 +44,11 @@ describe('registro e login', () => {
     expect(me.status).toBe(200);
     expect(me.body.progress).toMatchObject({ xp: 0, level: 1 });
     expect(me.body.profile.appearance.ppe).toMatchObject({ helmet: true, boots: true });
+    expect(me.body.profile).toMatchObject({ sector: null, characterCreatedAt: null });
+    expect(me.body.progress).toMatchObject({ coins: 0, unlocks: [], upgrades: {} });
+    // Login pelo usuário (sem e-mail), sem diferenciar maiúsculas.
+    expect((await new Client(env.app).post('/api/auth/login', { identifier: 'novo_jogador', password: PASSWORD })).status).toBe(200);
+    expect((await new Client(env.app).post('/api/auth/login', { identifier: 'NOVO_JOGADOR', password: PASSWORD })).status).toBe(200);
     // Jogador não tem permissões do painel administrativo (acesso ao jogo é só por autenticação).
     expect(me.body.permissions).toEqual([]);
     // Regressão: GET /api/admin/missions devolve o gabarito completo — nunca pode abrir para jogadores.
@@ -57,9 +62,9 @@ describe('registro e login', () => {
 
   it('valida entrada: senha curta, e-mail inválido, apelido inválido', async () => {
     const anon = new Client(env.app);
-    expect((await anon.post('/api/auth/register', { email: 'a@b.invalid', password: 'curta', name: 'Fulano', nickname: 'fulano_x' })).status).toBe(400);
-    expect((await anon.post('/api/auth/register', { email: 'nao-e-email', password: PASSWORD, name: 'Fulano', nickname: 'fulano_y' })).status).toBe(400);
-    const nick = await anon.post('/api/auth/register', { email: 'f@b.invalid', password: PASSWORD, name: 'Fulano', nickname: 'x' });
+    expect((await anon.post('/api/auth/register', { username: 'fulano_curto', email: 'a@b.invalid', password: 'curta', name: 'Fulano', nickname: 'fulano_x' })).status).toBe(400);
+    expect((await anon.post('/api/auth/register', { username: 'fulano_email', email: 'nao-e-email', password: PASSWORD, name: 'Fulano', nickname: 'fulano_y' })).status).toBe(400);
+    const nick = await anon.post('/api/auth/register', { username: 'fulano_nick', email: 'f@b.invalid', password: PASSWORD, name: 'Fulano', nickname: 'x' });
     expect(nick.status).toBe(400);
     expect(nick.body.error).toBe('validation');
   });
@@ -67,9 +72,9 @@ describe('registro e login', () => {
   it('recusa e-mail e apelido duplicados (sem diferenciar maiúsculas)', async () => {
     const anon = new Client(env.app);
     const base = { password: PASSWORD, name: 'Duplicado Teste' };
-    expect((await anon.post('/api/auth/register', { ...base, email: 'dup@teste.invalid', nickname: 'dup_nick' })).status).toBe(201);
-    expect((await anon.post('/api/auth/register', { ...base, email: 'DUP@teste.invalid', nickname: 'outro_nick' })).status).toBe(409);
-    expect((await anon.post('/api/auth/register', { ...base, email: 'dup2@teste.invalid', nickname: 'DUP_NICK' })).status).toBe(409);
+    expect((await anon.post('/api/auth/register', { ...base, username: 'dup_user', email: 'dup@teste.invalid', nickname: 'dup_nick' })).status).toBe(201);
+    expect((await anon.post('/api/auth/register', { ...base, username: 'dup_user2', email: 'DUP@teste.invalid', nickname: 'outro_nick' })).status).toBe(409);
+    expect((await anon.post('/api/auth/register', { ...base, username: 'dup_user3', email: 'dup2@teste.invalid', nickname: 'DUP_NICK' })).status).toBe(409);
   });
 
   it('login com conta demo funciona; senha errada e e-mail inexistente dão a mesma mensagem genérica', async () => {
@@ -79,9 +84,12 @@ describe('registro e login', () => {
     expect(ok.body.user.role).toBe('COLABORADOR');
     const wrongPw = await anon.post('/api/auth/login', { email: 'colaborador@energia.demo', password: 'Errada@123' });
     const noUser = await anon.post('/api/auth/login', { email: 'ninguem@energia.demo', password: PASSWORD });
+    const noUsername = await anon.post('/api/auth/login', { identifier: 'ninguem_mesmo', password: PASSWORD });
     expect(wrongPw.status).toBe(401);
     expect(noUser.status).toBe(401);
+    expect(noUsername.status).toBe(401);
     expect(wrongPw.body.message).toBe(noUser.body.message);
+    expect(noUsername.body.message).toBe(noUser.body.message);
   });
 
   it('token ausente, malformado ou adulterado é recusado com 401', async () => {
@@ -96,12 +104,28 @@ describe('registro e login', () => {
     expect((await new Client(env.app, forged).get('/api/auth/me')).status).toBe(401);
   });
 
+  it('cria conta apenas com usuário e senha (sem e-mail) e entra normalmente', async () => {
+    const anon = new Client(env.app);
+    const username = 'sem_email_1';
+    const r = await anon.post('/api/auth/register', { username, password: PASSWORD });
+    expect(r.status).toBe(201);
+    expect(r.body.user).toMatchObject({ username, nickname: username });
+    expect(r.body.user.email).toBe(`${username}@jogador.energiaworld.local`);
+    const login = await anon.post('/api/auth/login', { identifier: username, password: PASSWORD });
+    expect(login.status).toBe(200);
+    expect(login.body.user.id).toBe(r.body.user.id);
+    const me = await new Client(env.app, login.body.token).get('/api/auth/me');
+    expect(me.status).toBe(200);
+    expect(me.body.profile).toMatchObject({ sector: null, characterCreatedAt: null });
+  });
+
   it('usuário desativado perde o acesso imediatamente (inclusive com token antigo) e não consegue logar', async () => {
-    const { client, email } = await registerPlayer(env.app, 'inativo');
+    const { client, email, username } = await registerPlayer(env.app, 'inativo');
     expect((await client.get('/api/auth/me')).status).toBe(200);
     await env.db.query('UPDATE users SET active = false WHERE lower(email) = lower($1)', [email]);
     expect((await client.get('/api/auth/me')).status).toBe(401);
     expect((await new Client(env.app).post('/api/auth/login', { email, password: PASSWORD })).status).toBe(401);
+    expect((await new Client(env.app).post('/api/auth/login', { identifier: username, password: PASSWORD })).status).toBe(401);
   });
 
   it('token emitido antes de tokens_valid_after é recusado', async () => {

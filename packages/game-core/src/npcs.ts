@@ -15,6 +15,8 @@ export interface NpcDef {
   /** NPC patrulha um pequeno raio */
   wander?: number;
   docs?: string[];
+  /** Quando definido, o NPC fica dentro do edifício indicado em vez da área externa. */
+  interior?: string;
 }
 
 export const NPCS: NpcDef[] = [
@@ -71,6 +73,16 @@ export const NPCS: NpcDef[] = [
     appearance: { skin: 4, hair: 4, hairColor: 3, helmet: 0, uniform: 1, boots: 1 },
     lines: ['Projeto e campo precisam conversar.', 'Toda divergência de locação passa pela engenharia.'],
     missions: ['m09-interpretar-projeto'], docs: ['doc-projetos-leitura'],
+  },
+  {
+    id: 'bel', name: 'Dra. Bel', role: 'Médica do Trabalho', region: 'vila', interior: 'consultorio', tile: [7, 4],
+    appearance: { skin: 1, hair: 3, hairColor: 1, helmet: 0, uniform: 4, boots: 0 },
+    lines: [
+      'Oi! Aqui no Consultório cuidamos da saúde ocupacional, hidratação e pausas.',
+      'Sentiu cansaço, tontura ou sofreu algum impacto? Pare o serviço e faça uma avaliação.',
+      'Lembre de beber água e se alimentar antes de sair para a rede.',
+    ],
+    missions: [], docs: ['doc-seg-epi', 'doc-seg-direito-recusa'],
   },
 ];
 

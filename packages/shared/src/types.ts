@@ -1,3 +1,5 @@
+import type { SectorId } from './sectors';
+
 export type RegionId = 'vila' | 'rede' | 'campo' | 'subestacao' | 'cidade';
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type Track = 'LINHA_VIVA' | 'LINHA_MORTA';
@@ -41,6 +43,10 @@ export interface PlayerProfile {
   name: string;
   nickname: string;
   track: Track | null;
+  /** Setor/função escolhido na criação do personagem. Pode ser trocado sem perder progresso. */
+  sector: SectorId | null;
+  /** Quando o personagem foi criado (null = falta concluir a criação). */
+  characterCreatedAt: string | null;
   appearance: CharacterAppearance;
 }
 
@@ -67,10 +73,18 @@ export interface PlayerProgress {
   competencies: CompetencyScores;
   consultedDocs: string[];
   inventory: { itemId: string; qty: number }[];
+  /** Moedas creditadas apenas pelo servidor (missões/conquistas). */
+  coins: number;
+  /** Posses: "vehicle:<id>", "item:<id>", "visual:<id>". */
+  unlocks: string[];
+  /** Nível por item de upgrade (itemId -> nível). */
+  upgrades: Record<string, number>;
 }
 
 export interface UserPublic {
   id: string;
+  /** Nome de usuário para login (null em contas antigas criadas só com e-mail). */
+  username: string | null;
   email: string;
   name: string;
   nickname: string;

@@ -1,3 +1,4 @@
+import { normalizeProgress } from '@energia/game-core';
 import type { PlayerProgress } from '@energia/shared';
 import type { Queryable } from '../db';
 import { json } from '../lib/sql';
@@ -19,7 +20,7 @@ export async function getProgress(q: Queryable, userId: string, forUpdate = fals
     [userId],
   );
   const row = r.rows[0];
-  return row ? { progress: { ...row.data, userId }, kitClaimedAt: row.kit_claimed_at } : null;
+  return row ? { progress: normalizeProgress({ ...row.data, userId }), kitClaimedAt: row.kit_claimed_at } : null;
 }
 
 export async function insertProgress(q: Queryable, p: PlayerProgress): Promise<void> {
@@ -47,5 +48,5 @@ export async function listActiveProgress(q: Queryable): Promise<ProgressWithUser
     `SELECT p.user_id, u.team_id, p.data FROM progress p JOIN users u ON u.id = p.user_id
      WHERE u.active AND u.anonymized_at IS NULL`,
   );
-  return r.rows.map((x) => ({ userId: x.user_id, teamId: x.team_id, progress: { ...x.data, userId: x.user_id } }));
+  return r.rows.map((x) => ({ userId: x.user_id, teamId: x.team_id, progress: normalizeProgress({ ...x.data, userId: x.user_id }) }));
 }

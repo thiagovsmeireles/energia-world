@@ -12,12 +12,13 @@ import { insertProgress } from '../repos/progress';
 import { getSettings, defaultSettings } from '../repos/settings';
 import {
   emailTaken,
-  findUserByEmail,
   findUserById,
+  findUserByLogin,
   insertUser,
   nicknameTaken,
   touchLastSeen,
   toUserPublic,
+  usernameTaken,
   isUsable,
   type UserRow,
 } from '../repos/users';
@@ -43,7 +44,7 @@ export async function issueToken(app: FastifyInstance, user: UserRow): Promise<A
 /** Cria conta + perfil + progresso de forma atômica (usado por cadastro, admin, seed e bootstrap). */
 export async function createAccount(
   q: Queryable,
-  a: { email: string; name: string; nickname: string; role: Role; teamId: string | null; passwordHash: string },
+  a: { email: string; username?: string | null; name: string; nickname: string; role: Role; teamId: string | null; passwordHash: string },
 ): Promise<UserRow> {
   const id = randomUUID();
   const user = await insertUser(q, { id, ...a });
@@ -62,15 +63,22 @@ export async function assertNicknameAvailable(q: Queryable, nickname: string, ex
 export async function register(app: FastifyInstance, ctx: AppContext, input: RegisterRequest): Promise<AuthResponse> {
   const settings = await getSettings(ctx.db, defaultSettings(ctx.config.env === 'production'));
   if (!settings.allowSelfSignup) throw forbidden('O cadastro autônomo está desativado. Solicite sua conta a um administrador.');
+  const username = input.username.trim();
+  const name = input.name?.trim() || username;
+  const nickname = input.nickname?.trim() || username;
   const passwordHash = await hashPassword(input.password);
   try {
     const user = await ctx.db.transaction(async (tx) => {
-      if (await emailTaken(tx, input.email)) throw conflict('Este e-mail já está cadastrado.');
-      await assertNicknameAvailable(tx, input.nickname);
+      if (await usernameTaken(tx, username)) throw conflict('Este usuário já está em uso.');
+      // Contas do jogo não pedem e-mail: o banco mantém a coluna preenchida com um endereço interno reservado.
+      const email = input.email?.trim() || `${username.toLowerCase()}@jogador.energiaworld.local`;
+      if (await emailTaken(tx, email)) throw conflict('Este e-mail já está cadastrado.');
+      await assertNicknameAvailable(tx, nickname);
       return createAccount(tx, {
-        email: input.email,
-        name: input.name,
-        nickname: input.nickname,
+        email,
+        username,
+        name,
+        nickname,
         role: 'COLABORADOR',
         teamId: null,
         passwordHash,
@@ -79,15 +87,16 @@ export async function register(app: FastifyInstance, ctx: AppContext, input: Reg
     return await issueToken(app, user);
   } catch (err) {
     // Corrida entre dois cadastros simultâneos: o índice único vence.
-    if (isUniqueViolation(err)) throw conflict('E-mail ou apelido já cadastrado.');
+    if (isUniqueViolation(err)) throw conflict('Usuário, e-mail ou apelido já cadastrado.');
     throw err;
   }
 }
 
-const GENERIC_LOGIN_ERROR = 'E-mail ou senha inválidos.';
+const GENERIC_LOGIN_ERROR = 'Usuário ou senha inválidos.';
 
 export async function login(app: FastifyInstance, ctx: AppContext, input: LoginRequest): Promise<AuthResponse> {
-  const user = await findUserByEmail(ctx.db, input.email);
+  const identifier = (input.identifier ?? input.email ?? '').trim();
+  const user = identifier ? await findUserByLogin(ctx.db, identifier) : null;
   const ok = await bcrypt.compare(input.password, user?.password_hash ?? (await getDummyHash()));
   if (!user || !ok || !isUsable(user)) throw unauthorized(GENERIC_LOGIN_ERROR);
   await touchLastSeen(ctx.db, user.id);

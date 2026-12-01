@@ -14,7 +14,7 @@ function memoryStorage(): KeyValueStorage & { data: Map<string, string> } {
 const session: StoredSession = {
   token: 'jwt.sintetico',
   expiresAt: '2030-01-01T00:00:00.000Z',
-  user: { id: 'u1', email: 'instrutor@energia.demo', name: 'Instrutor Demo', nickname: 'instrutor', role: 'INSTRUTOR', teamId: null, active: true },
+  user: { id: 'u1', email: 'instrutor@energia.demo', username: 'instrutor', name: 'Instrutor Demo', nickname: 'instrutor', role: 'INSTRUTOR', teamId: null, active: true },
 };
 
 describe('sessão do painel (sessionStorage)', () => {

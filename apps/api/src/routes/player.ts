@@ -1,5 +1,6 @@
 import { API, type ClaimKitResponse, type PrivacyExport, type TrainingView, type UpdateProfileRequest } from '@energia/contracts';
 import { ALMOX_KIT, addItems, sanitizeAppearance } from '@energia/game-core';
+import { isSectorId, type SectorId } from '@energia/shared';
 import { z } from 'zod';
 import { conflict, notFound } from '../lib/errors';
 import { parse } from '../lib/validation';
@@ -32,6 +33,11 @@ const AppearanceBody = z
 const ProfileBody = z.object({
   nickname: z.string().trim().min(1).max(60).optional(),
   track: track.nullable().optional(),
+  /** Setor/função: escolha inicial ou troca (mantém o progresso). */
+  sector: z
+    .unknown()
+    .refine((v) => v === null || v === undefined || isSectorId(v), 'Setor inválido.')
+    .optional(),
   appearance: AppearanceBody.optional(),
 });
 
@@ -61,7 +67,7 @@ export const registerPlayerRoutes: RouteModule = (app, ctx, g) => {
       const appearance = body.appearance
         ? sanitizeAppearance({ ...row.appearance, ...patch, ppe: { ...row.appearance.ppe, ...patch?.ppe } })
         : undefined;
-      await updateProfile(tx, userId, { track: body.track, appearance });
+      await updateProfile(tx, userId, { track: body.track, sector: body.sector as SectorId | null | undefined, appearance });
       const fresh = (await getProfileRow(tx, userId))!;
       return toPlayerProfile(toUserPublic(current), fresh);
     });

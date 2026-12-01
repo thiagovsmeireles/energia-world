@@ -90,12 +90,13 @@ export async function loginAs(app: FastifyInstance, email: string, password = PA
 }
 
 /** Cadastra um novo colaborador via API pública. */
-export async function registerPlayer(app: FastifyInstance, n: string): Promise<{ client: Client; id: string; email: string }> {
+export async function registerPlayer(app: FastifyInstance, n: string): Promise<{ client: Client; id: string; email: string; username: string }> {
   const anon = new Client(app);
+  const username = `jogador_${n}`;
   const email = `jogador${n}@teste.invalid`;
-  const r = await anon.post('/api/auth/register', { email, password: PASSWORD, name: `Jogador Teste ${n}`, nickname: `jogador_${n}` });
+  const r = await anon.post('/api/auth/register', { username, email, password: PASSWORD, name: `Jogador Teste ${n}`, nickname: username });
   if (r.status !== 201) throw new Error(`registro falhou: ${r.status} ${JSON.stringify(r.body)}`);
-  return { client: new Client(app, r.body.token), id: r.body.user.id, email };
+  return { client: new Client(app, r.body.token), id: r.body.user.id, email, username };
 }
 
 /** Multipart mínimo (um arquivo no campo "file") para fastify.inject. */

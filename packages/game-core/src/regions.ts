@@ -40,17 +40,26 @@ function buildVila(): TiledMap {
   b.addObject('poi', 'central_missoes', 20, 12, 6, 5, { label: 'Central de Missões' });
   // Edifícios (norte)
   b.building('base', 'Base Operacional', 4, 3, 10, 6, { roof: '#0B3C5D', action: 'base' });
+  b.building('consultorio', 'Consultório Médico', 16, 3, 8, 6, { roof: '#2E8B7A', wall: '#eef4f2', action: 'consultorio' });
+  b.rect(19, 9, 2, 2, TILE.SIDEWALK).reserve(19, 9, 2, 2);
   b.building('treinamento', 'Centro de Treinamento', 37, 3, 8, 6, { roof: '#2BB673', action: 'treinamento' });
   b.building('biblioteca', 'Biblioteca Técnica', 47, 3, 7, 6, { roof: '#6B4FA0', action: 'biblioteca' });
   for (const x of [9, 41, 50]) b.rect(x, 11, 1, 7, TILE.SIDEWALK).reserve(x, 11, 1, 7);
+  b.rect(4, 11, 4, 4, TILE.CONCRETE).reserve(4, 11, 4, 4);
+  b.addObject('vehicle', 'moto_apoio', 5, 12, 2, 2, { vehicleId: 'moto_apoio' });
+  b.rect(11, 11, 5, 4, TILE.CONCRETE).reserve(11, 11, 5, 4);
+  b.addObject('vehicle', 'van_tecnica', 12, 12, 2, 3, { vehicleId: 'van_tecnica' });
   // Edifícios (sul)
   b.building('supervisao', 'Sala de Supervisão', 5, 24, 8, 6, { roof: '#B03A2E', action: 'supervisao' });
+  b.rect(14, 25, 5, 5, TILE.CONCRETE).reserve(14, 25, 5, 5);
+  b.addObject('vehicle', 'cesto', 15, 26, 2, 3, { vehicleId: 'cesto' });
   b.building('garagem', 'Garagem', 33, 23, 11, 6, { roof: '#5B6770', wall: '#c9c4ba', action: 'garagem' });
   b.building('almox', 'Almoxarifado', 46, 23, 8, 6, { roof: '#E0A800', action: 'almox' });
-  b.rect(31, 31, 15, 6, TILE.CONCRETE).reserve(31, 31, 15, 6);
-  b.addObject('vehicle', 'caminhonete', 33, 32, 2, 3, { vehicleId: 'caminhonete' });
-  b.addObject('vehicle', 'supervisao', 37, 32, 2, 3, { vehicleId: 'supervisao' });
-  b.addObject('vehicle', 'fiscalizacao', 41, 32, 2, 3, { vehicleId: 'fiscalizacao' });
+  b.rect(30, 31, 16, 6, TILE.CONCRETE).reserve(30, 31, 16, 6);
+  b.addObject('vehicle', 'caminhonete', 31, 32, 2, 3, { vehicleId: 'caminhonete' });
+  b.addObject('vehicle', 'supervisao', 35, 32, 2, 3, { vehicleId: 'supervisao' });
+  b.addObject('vehicle', 'fiscalizacao', 39, 32, 2, 3, { vehicleId: 'fiscalizacao' });
+  b.addObject('vehicle', 'caminhonete_4x4', 43, 32, 2, 3, { vehicleId: 'caminhonete_4x4' });
   b.addObject('interact', 'bancada_almox', 51, 30, 2, 1, { label: 'Bancada de conferência', sprite: 'bancada', action: 'conferencia' });
   for (const x of [9, 50]) b.rect(x, 22, 1, 2, TILE.SIDEWALK);
   b.rect(9, 31, 1, 2, TILE.SIDEWALK);
@@ -87,6 +96,9 @@ function buildRede(): TiledMap {
     b.addObject('decor', 'ramal', x, y, 1, 1, { sprite: 'ramal', fromX: 20, fromY: i < 3 ? 24 : 29 });
   });
   b.addObject('interact', 'placa_config', 10, 13, 1, 1, { label: 'Configurações de rede', sprite: 'placa', action: 'info', info: 'Neste trecho, as estruturas são ilustrativas. As configurações reais (convencional, compacta, isolada etc.) seguem os padrões da concessionária e o projeto aprovado. Consulte a Biblioteca: "Visão geral de uma rede de distribuição".', doc: 'doc-rede-visao-geral' });
+  b.rect(9, 23, 10, 5, TILE.GRAVEL).reserve(9, 23, 10, 5);
+  b.addObject('vehicle', 'caminhonete_4x4', 10, 24, 2, 3, { vehicleId: 'caminhonete_4x4' });
+  b.addObject('vehicle', 'cesto', 15, 24, 2, 3, { vehicleId: 'cesto' });
   b.addObject('spawn', 'oeste', 3, 19);
   b.addObject('spawn', 'leste', 52, 19);
   b.addObject('portal', 'vila', 0, 18, 1, 4, { to: 'vila', spawn: 'leste', label: '← Vila Energia' });
@@ -105,11 +117,14 @@ function buildCampo(): TiledMap {
   b.path([[28, 21], [28, 33], [12, 33], [12, 24]], TILE.DIRT, 2);
   b.path([[10, 22], [10, 14]], TILE.DIRT, 2);
   // Pátio de veículos
-  b.rect(32, 4, 18, 11, TILE.GRAVEL).reserve(32, 4, 18, 11);
+  b.rect(31, 4, 21, 12, TILE.GRAVEL).reserve(31, 4, 21, 12);
   b.addObject('vehicle', 'linha_viva', 34, 6, 2, 3, { vehicleId: 'linha_viva' });
   b.addObject('vehicle', 'linha_morta', 38, 6, 2, 3, { vehicleId: 'linha_morta' });
   b.addObject('vehicle', 'cesto', 42, 6, 2, 3, { vehicleId: 'cesto' });
   b.addObject('vehicle', 'guindauto', 46, 6, 2, 3, { vehicleId: 'guindauto' });
+  b.addObject('vehicle', 'caminhao_munck', 34, 11, 2, 3, { vehicleId: 'caminhao_munck' });
+  b.addObject('vehicle', 'caminhonete_4x4', 40, 11, 2, 3, { vehicleId: 'caminhonete_4x4' });
+  b.addObject('vehicle', 'moto_apoio', 46, 11, 2, 2, { vehicleId: 'moto_apoio' });
   b.addObject('interact', 'veh_lv', 34, 9, 2, 1, { label: 'Caminhão de Linha Viva', sprite: 'none', action: 'veiculo_info', info: 'Caminhão de Linha Viva (ilustrativo). Equipamentos específicos de trabalho em rede energizada só são utilizados por equipes qualificadas e autorizadas.' });
   // Ocorrência simulada
   b.reserve(6, 6, 10, 8);
@@ -156,6 +171,9 @@ function buildSubestacao(): TiledMap {
   b.addObject('decor', 'barramento', 31, 17, 17, 1, { sprite: 'barramento' });
   b.addObject('interact', 'info_protecao', 29, 20, 1, 1, { label: 'Sistemas de proteção', sprite: 'placa', action: 'info', info: 'Sistemas de proteção detectam condições anormais e comandam a abertura de disjuntores. Os ajustes reais são definidos em estudos de proteção — o conteúdo aqui é conceitual e fictício.', doc: 'doc-diagrama-unifilar' });
   b.addObject('poi', 'subestacao', 16, 6, 34, 28, { label: 'Pátio da Subestação' });
+  b.rect(5, 22, 9, 5, TILE.GRAVEL).reserve(5, 22, 9, 5);
+  b.addObject('vehicle', 'van_tecnica', 6, 23, 2, 3, { vehicleId: 'van_tecnica' });
+  b.addObject('vehicle', 'supervisao', 10, 23, 2, 3, { vehicleId: 'supervisao' });
   b.addObject('spawn', 'oeste', 3, 19);
   b.addObject('portal', 'rede', 0, 18, 1, 4, { to: 'rede', spawn: 'leste', label: '← Rede de Distribuição' });
   for (const [x, y] of [[17, 6], [17, 33], [49, 6], [49, 33], [17, 22]]) b.addObject('lamp', 'refletor', x, y);
@@ -177,10 +195,14 @@ function buildCidade(): TiledMap {
     [46, 23, 7, 6, '#8a2e5a', 'Loja'], [46, 31, 7, 5, '#4a4a4a', 'Galpão'], [3, 24, 9, 6, '#3a6e9c', 'Condomínio'],
   ];
   for (const [x, y, w, h, roof, label] of blocks) b.building(`predio_${label}`, label, x, y, w, h, { roof, poi: false });
+  b.reserve(29, 11, 11, 5);
+  b.addObject('vehicle', 'caminhao_munck', 30, 12, 2, 3, { vehicleId: 'caminhao_munck' });
+  b.addObject('vehicle', 'moto_apoio', 36, 12, 2, 2, { vehicleId: 'moto_apoio' });
   // Obra
   b.rect(19, 24, 18, 12, TILE.SAND).reserve(18, 23, 20, 14);
   b.fenceRect(18, 23, 20, 14, { side: 'n', at: 26, size: 4 });
   b.addObject('interact', 'prancha_projeto', 21, 26, 2, 1, { label: 'Prancha do projeto PRJ-DEMO-003', sprite: 'prancha', action: 'projeto' });
+  b.addObject('vehicle', 'trator_obra', 29, 25, 2, 3, { vehicleId: 'trator_obra' });
   for (const x of [24, 28, 32, 35]) b.addObject('decor', 'base_poste', x, x === 32 ? 31 : 29, 1, 1, { sprite: 'base_poste', label: 'Base de poste (obra)' });
   for (const x of [24, 28]) b.addObject('pole', 'poste', x, 33, 1, 1, { line: 'nova', kind: 'normal' });
   b.addObject('decor', 'betoneira', 33, 33, 2, 2, { sprite: 'betoneira', solid: true });

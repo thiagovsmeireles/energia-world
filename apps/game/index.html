@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="ENERGIA WORLD — mundo 2D de aprendizagem técnica da Construtora Energia." />
+    <title>ENERGIA WORLD</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0a141c; overflow: hidden; }
+      #game { position: fixed; inset: 0; }
+      #game canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+      /* Camada de interface (DOM) sobre o canvas. Painéis da etapa 2 são montados aqui. */
+      #ui-root { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+      #ui-root > * { pointer-events: auto; }
+    </style>
+  </head>
+  <body>
+    <div id="game" aria-label="Mundo do jogo ENERGIA WORLD"></div>
+    <div id="ui-root"></div>
+    <noscript>O ENERGIA WORLD precisa de JavaScript habilitado para funcionar.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

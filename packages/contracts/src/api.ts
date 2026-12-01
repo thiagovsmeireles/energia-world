@@ -24,6 +24,7 @@ import type {
   RegionId,
   Report,
   Role,
+  SectorId,
   Team,
   Track,
   UserPublic,
@@ -131,6 +132,12 @@ export const API = {
     /** GET → TrainingView[] [auth] — treinamentos atribuídos à equipe do jogador. */
     mine: '/api/trainings/mine',
   },
+  shop: {
+    /** GET → ShopView [auth] — catálogo com posse/nível/saldo do jogador. */
+    list: '/api/shop',
+    /** POST PurchaseRequest → PurchaseResponse [auth]. 409 saldo/posse · 422 item inválido ou bloqueado por setor. */
+    purchase: '/api/shop/purchase',
+  },
   social: {
     /** GET → TeamPublic[] [auth] */
     teams: '/api/teams',
@@ -206,16 +213,23 @@ export const API = {
 // ───────────────────────────── Auth ─────────────────────────────
 
 export interface RegisterRequest {
-  email: string;
+  /** Login do jogador: 3–24 caracteres, letras/números/._- */
+  username: string;
   /** mínimo 8 caracteres */
   password: string;
-  name: string;
-  /** validado por validateNickname (@energia/game-core) */
-  nickname: string;
+  /** Opcional: nome de exibição. Padrão = username. */
+  name?: string;
+  /** Opcional: apelido único no mundo. Padrão = username. */
+  nickname?: string;
+  /** Opcional (legado/institucional). O jogo não pede e-mail. */
+  email?: string;
 }
 
 export interface LoginRequest {
-  email: string;
+  /** Usuário, apelido ou e-mail. */
+  identifier?: string;
+  /** Compatibilidade com clientes antigos. */
+  email?: string;
   password: string;
 }
 
@@ -247,6 +261,8 @@ export interface MeResponse {
 export interface UpdateProfileRequest {
   nickname?: string;
   track?: Track | null;
+  /** Escolha ou troca de função. Não apaga progresso. */
+  sector?: SectorId | null;
   appearance?: Partial<CharacterAppearance>;
 }
 
@@ -271,6 +287,42 @@ export interface ProgressView extends PlayerProgress {
 
 export interface ClaimKitResponse {
   granted: { itemId: string; qty: number }[];
+  progress: ProgressView;
+}
+
+// ───────────────────────────── Loja e economia ─────────────────────────────
+
+export type ShopCategory = 'upgrade' | 'veiculo' | 'visual';
+
+export interface ShopItemView {
+  id: string;
+  name: string;
+  description: string;
+  category: ShopCategory;
+  price: number;
+  icon: string;
+  maxLevel: number | null;
+  /** Nível atual do upgrade (0 = ainda não possui). */
+  level: number;
+  owned: boolean;
+  affordable: boolean;
+  locked: boolean;
+  /** Motivo do bloqueio (ex.: setor diferente). */
+  lockReason: string | null;
+  sector: SectorId | null;
+}
+
+export interface ShopView {
+  coins: number;
+  items: ShopItemView[];
+}
+
+export interface PurchaseRequest {
+  itemId: string;
+}
+
+export interface PurchaseResponse {
+  itemId: string;
   progress: ProgressView;
 }
 

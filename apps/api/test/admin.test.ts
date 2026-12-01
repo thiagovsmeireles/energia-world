@@ -361,7 +361,7 @@ describe('moderação e configurações', () => {
     expect((await admin.put('/api/admin/settings', { allowSelfSignup: 'sim' })).status).toBe(400);
     const upd = await admin.put('/api/admin/settings', { allowSelfSignup: false, maintenanceMessage: 'Manutenção às 22h' });
     expect(upd.body).toMatchObject({ allowSelfSignup: false, maintenanceMessage: 'Manutenção às 22h', reportRetentionDays: 180 });
-    const blocked = await new Client(env.app).post('/api/auth/register', { email: 'fechado@teste.invalid', password: PASSWORD, name: 'Fechado', nickname: 'fechado_x' });
+    const blocked = await new Client(env.app).post('/api/auth/register', { username: 'fechado_x', email: 'fechado@teste.invalid', password: PASSWORD, name: 'Fechado', nickname: 'fechado_x' });
     expect(blocked.status).toBe(403);
     await admin.put('/api/admin/settings', { allowSelfSignup: true, maintenanceMessage: null });
     expect((await admin.get('/api/admin/audit?action=settings')).body[0]).toMatchObject({ action: 'settings.update' });

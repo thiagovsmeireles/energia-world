@@ -263,6 +263,184 @@ export const MISSIONS: Mission[] = [
       end('fim', 'Ocorrência comunicada corretamente.'),
     ),
   },
+  // ── Missões de setor (m13–m20): a primeira missão de cada função ──────────────
+  {
+    ...base,
+    id: 'm13-setor-eletricista', name: 'Primeiro plantão do eletricista', category: 'reconhecimento_estruturas', difficulty: 1, region: 'rede', giverNpc: 'eletricista_exp',
+    description: 'Reconheça os componentes da estrutura demonstrativa e pratique a inspeção visual com registro.', prerequisites: {}, xp: 140,
+    references: ['doc-proc-inspecao-visual', 'doc-seg-epi'], competencies: ['seguranca', 'identificacao_equipamentos'],
+    start: 'n1',
+    nodes: nodes(
+      dlg('n1', 'Eletricista Célia', 'Seu primeiro plantão começa com observação. Vá até a estrutura demonstrativa, reconheça os componentes e registre o que encontrar antes de concluir qualquer coisa.', 'n2'),
+      obj('n2', 'Inspecione o transformador da Estrutura A', 'inspect', 'transformador', 'n3', 'A estrutura fica na Rede de Distribuição. Aproxime-se e pressione E.'),
+      obj('n3', 'Inspecione o isolador da Estrutura A', 'inspect', 'isolador', 'n4'),
+      dec('n4', 'Durante a inspeção, você nota uma mancha escura na base do transformador. O que faz?', [
+        safe('a', 'Registro a observação e comunico pelo canal oficial, sem tocar no equipamento.', 'n5', 'Correto. A inspeção visual observa e comunica; não interfere no equipamento.', 20, { competency: 'seguranca' }),
+        neutral('b', 'Tiro uma foto e sigo a inspeção, deixando para comentar no fim.', 'n5', 'A foto ajuda, mas a comunicação deve ocorrer assim que a anomalia é percebida.', 10, { competency: 'resolucao_problemas', reference: 'doc-proc-inspecao-visual' }),
+        unsafe('c', 'Limpo a mancha com um pano para ver se é apenas sujeira.', 'Simulação interrompida: tocar ou interferir em equipamento da rede durante a inspeção expõe você a riscos e apaga evidências. Registre e comunique.', 'doc-proc-inspecao-visual', { competency: 'seguranca' }),
+      ], 'Você'),
+      dec('n5', 'Qual é o produto esperado de uma inspeção visual?', [
+        safe('a', 'Um registro objetivo das anomalias aparentes, com local e descrição.', 'fim', 'Correto. O registro alimenta o planejamento de quem tem competência para corrigir.', 15, { competency: 'identificacao_equipamentos' }),
+        neutral('b', 'Um conserto rápido dos defeitos mais simples.', 'fim', 'Não. Inspeção não é execução; corrigir sem planejamento pode criar novos riscos.', 0, { competency: 'seguranca', reference: 'doc-proc-inspecao-visual' }),
+      ], 'Eletricista Célia'),
+      end('fim', 'Primeiro plantão concluído com observação, registro e comunicação.'),
+    ),
+  },
+  {
+    ...base,
+    id: 'm14-setor-seguranca', name: 'DDS na prática', category: 'identificacao_riscos', difficulty: 2, region: 'campo', giverNpc: 'tst',
+    description: 'Conduza um diálogo de segurança antes da atividade e pratique a escuta da equipe.', prerequisites: {}, xp: 150,
+    references: ['doc-seg-analise-risco', 'doc-seg-epc'], competencies: ['seguranca', 'trabalho_equipe'],
+    start: 'n1',
+    nodes: nodes(
+      dlg('n1', 'Técnica de Segurança Renata', 'Hoje você conduz o diálogo de segurança. Comece observando o local da ocorrência e depois converse com a equipe.', 'n2'),
+      obj('n2', 'Observe o local da ocorrência no Campo Operacional', 'visit', 'ocorrencia', 'n3', 'Siga a estrada principal para o sul.'),
+      dec('n3', 'Antes de iniciar o diálogo, o que você faz?', [
+        safe('a', 'Ouço a equipe, confirmo os riscos do local e combino os controles com todos.', 'n4', 'Correto. O diálogo de segurança é participativo e parte da condição real do local.', 20, { competency: 'trabalho_equipe' }),
+        neutral('b', 'Leio o procedimento em voz alta e sigo para a atividade.', 'n4', 'Ler ajuda, mas sem escuta e confirmação dos riscos o diálogo perde efetividade.', 10, { competency: 'trabalho_equipe', reference: 'doc-seg-analise-risco' }),
+        unsafe('c', 'Começo a atividade e falo com a equipe durante o serviço.', 'Simulação interrompida: sem alinhamento prévio, cada pessoa entra com uma leitura diferente dos riscos.', 'doc-seg-analise-risco', { competency: 'seguranca' }),
+      ], 'Você'),
+      dec('n4', 'Um colega diz que o EPI atrapalha e quer trabalhar sem ele. Como responde?', [
+        safe('a', 'Explico que proteção coletiva e EPI são barreiras de controle, não opcionais, e reforço o combinado do local.', 'n5', 'Correto. Proteção não é negociável em área de risco.', 20, { competency: 'seguranca' }),
+        neutral('b', 'Peço que ele converse com a supervisão antes de começar.', 'n5', 'Encaminhar é melhor do que ignorar, mas a orientação de segurança deve ser imediata.', 10, { competency: 'seguranca', reference: 'doc-seg-epc' }),
+        unsafe('c', 'Deixo ele trabalhar sem EPI para não criar conflito.', 'Simulação interrompida: permitir a retirada de proteção expõe a pessoa e compromete a cultura de segurança.', 'doc-seg-epc', { competency: 'seguranca' }),
+      ], 'Você'),
+      obj('n5', 'Consulte o documento de análise de risco na Biblioteca', 'read', 'doc-seg-analise-risco', 'fim', 'Abra a Biblioteca (tecla B) e leia o documento indicado.'),
+      end('fim', 'DDS conduzido com escuta, clareza e reforço das proteções.'),
+    ),
+  },
+  {
+    ...base,
+    id: 'm15-setor-engenheiro', name: 'Conferindo o projeto da expansão', category: 'interpretacao_projetos', difficulty: 2, region: 'cidade', giverNpc: 'engenheiro',
+    description: 'Compare a prancha da obra com a revisão vigente do projeto fictício.', prerequisites: {}, xp: 150,
+    references: ['doc-projetos-revisao', 'doc-desenho-planta-perfil'], competencies: ['interpretacao_projetos', 'resolucao_problemas'],
+    start: 'n1',
+    nodes: nodes(
+      dlg('n1', 'Engenheiro Paulo', 'A obra da nova rua deve usar a revisão mais recente do projeto. Confira a prancha antes de liberar a próxima etapa.', 'n2'),
+      obj('n2', 'Inspecione a prancha do projeto na obra', 'interact', 'prancha_projeto', 'n3'),
+      dec('n3', 'A prancha na obra é de uma revisão anterior. O que você faz?', [
+        safe('a', 'Solicito a revisão vigente, registro a divergência e só libero a etapa com o documento correto.', 'n4', 'Correto. A revisão vigente é a referência para execução e conferência.', 25, { competency: 'interpretacao_projetos' }),
+        neutral('b', 'Comparo as duas versões e sigo com a mais recente se a diferença parecer pequena.', 'n4', 'Comparar é útil, mas a liberação exige o documento vigente e o registro da divergência.', 10, { competency: 'resolucao_problemas', reference: 'doc-projetos-revisao' }),
+        unsafe('c', 'Libero a etapa com a prancha antiga para não atrasar a obra.', 'Simulação interrompida: executar com documento superado pode gerar retrabalho e risco. A revisão vigente deve ser confirmada.', 'doc-projetos-revisao', { competency: 'interpretacao_projetos' }),
+      ], 'Você'),
+      obj('n4', 'Consulte o documento sobre revisões de projeto', 'read', 'doc-projetos-revisao', 'n5'),
+      dec('n5', 'Por que a revisão vigente é tão importante?', [
+        safe('a', 'Porque evita executar uma solução superada e mantém a rastreabilidade das decisões.', 'fim', 'Correto. Revisão e rastreabilidade caminham juntas.', 15, { competency: 'interpretacao_projetos' }),
+        neutral('b', 'Porque é uma formalidade do escritório.', 'fim', 'Não. A revisão altera o que deve ser construído e conferido em campo.', 0, { competency: 'interpretacao_projetos', reference: 'doc-projetos-revisao' }),
+      ], 'Engenheiro Paulo'),
+      end('fim', 'Projeto conferido e divergência tratada com rastreabilidade.'),
+    ),
+  },
+  {
+    ...base,
+    id: 'm16-setor-supervisor', name: 'Planejando a semana da equipe', category: 'planejamento_operacional', difficulty: 2, region: 'vila', giverNpc: 'supervisor',
+    description: 'Organize prioridades, materiais e riscos antes de liberar as ordens de serviço.', prerequisites: {}, xp: 150,
+    references: ['doc-proc-ordem-servico', 'doc-seg-analise-risco'], competencies: ['trabalho_equipe', 'resolucao_problemas'],
+    start: 'n1',
+    nodes: nodes(
+      dlg('n1', 'Supervisora Helena', 'Monte a semana com a equipe. Comece conferindo com o almoxarifado o que já está disponível.', 'n2'),
+      obj('n2', 'Converse com o almoxarife sobre os materiais da semana', 'talk', 'almoxarife', 'n3'),
+      dec('n3', 'Duas ordens de serviço têm prazo curto e a equipe está no limite. O que você prioriza?', [
+        safe('a', 'Redistribuo as tarefas considerando risco e competência de cada pessoa, e comunico o replanejamento.', 'n4', 'Correto. Planejar é ajustar com critério, não apenas acelerar.', 25, { competency: 'trabalho_equipe' }),
+        neutral('b', 'Mantenho o plano e peço hora extra para todos.', 'n4', 'Hora extra pode ajudar, mas não substitui a análise de risco e competência.', 10, { competency: 'resolucao_problemas', reference: 'doc-seg-analise-risco' }),
+        unsafe('c', 'Peço que a equipe acelere para cumprir os dois prazos.', 'Simulação interrompida: pressa não é critério de planejamento e aumenta a exposição a riscos.', 'doc-seg-analise-risco', { competency: 'seguranca' }),
+      ], 'Você'),
+      obj('n4', 'Consulte o documento sobre ordem de serviço', 'read', 'doc-proc-ordem-servico', 'n5'),
+      dec('n5', 'O que deve ser conferido antes da saída para campo?', [
+        safe('a', 'A ordem de serviço, os materiais e as condições previstas para o local.', 'fim', 'Correto. A conferência prévia evita retrabalho e surpresas em campo.', 15, { competency: 'resolucao_problemas' }),
+        neutral('b', 'Apenas o combustível e o horário de saída.', 'fim', 'Combustível e horário importam, mas não bastam para uma saída segura.', 0, { competency: 'resolucao_problemas', reference: 'doc-proc-ordem-servico' }),
+      ], 'Supervisora Helena'),
+      end('fim', 'Semana planejada com prioridades, materiais e riscos alinhados.'),
+    ),
+  },
+  {
+    ...base,
+    id: 'm17-setor-motorista', name: 'Rota segura até o campo', category: 'comunicacao_ocorrencias', difficulty: 2, region: 'campo', giverNpc: 'motorista',
+    description: 'Faça a conferência do veículo e pratique a comunicação de uma ocorrência na estrada.', prerequisites: {}, xp: 140,
+    references: ['doc-proc-veiculo-checklist', 'doc-proc-emergencia'], competencies: ['seguranca', 'resolucao_problemas'],
+    start: 'n1',
+    nodes: nodes(
+      dlg('n1', 'Motorista Bruno', 'Antes de pegar a estrada, faça a conferência do veículo. O checklist não é burocracia: é o que evita surpresa no meio do caminho.', 'n2'),
+      obj('n2', 'Faça a conferência no veículo de linha viva', 'interact', 'veh_lv', 'n3'),
+      dec('n3', 'O checklist aponta um item de segurança pendente. O que você faz?', [
+        safe('a', 'Registro a pendência e comunico antes de sair, aguardando a liberação.', 'n4', 'Correto. O veículo só sai quando a condição é segura e registrada.', 20, { competency: 'seguranca' }),
+        neutral('b', 'Anoto e verifico na volta, para não atrasar a equipe.', 'n4', 'A pendência de segurança deve ser tratada antes do deslocamento.', 10, { competency: 'resolucao_problemas', reference: 'doc-proc-veiculo-checklist' }),
+        unsafe('c', 'Saio assim mesmo, porque o trajeto é curto.', 'Simulação interrompida: distância curta não elimina risco. Pendências de segurança são tratadas antes da saída.', 'doc-proc-veiculo-checklist', { competency: 'seguranca' }),
+      ], 'Você'),
+      obj('n4', 'Vá até o local da ocorrência na estrada', 'visit', 'ocorrencia', 'n5'),
+      dec('n5', 'No caminho, você vê um condutor caído sobre a calçada. O que faz?', [
+        safe('a', 'Mantenho distância, afasto as pessoas e comunico imediatamente pelo canal oficial.', 'fim', 'Correto. Todo condutor caído deve ser tratado como energizado.', 20, { competency: 'seguranca' }),
+        unsafe('b', 'Desço do veículo para verificar de perto se está energizado.', 'Simulação interrompida: aproximar-se de condutor caído é exposição grave. A verificação é feita por equipe autorizada.', 'doc-proc-emergencia', { competency: 'seguranca' }),
+      ], 'Você'),
+      end('fim', 'Rota concluída com veículo conferido e ocorrência comunicada.'),
+    ),
+  },
+  {
+    ...base,
+    id: 'm18-setor-almoxarife', name: 'Fechamento do almoxarifado', category: 'identificacao_equipamentos', difficulty: 1, region: 'vila', giverNpc: 'almoxarife',
+    description: 'Confira devoluções do campo e mantenha a rastreabilidade dos materiais.', prerequisites: {}, xp: 130,
+    references: ['doc-material-postes', 'doc-proc-ordem-servico'], competencies: ['identificacao_equipamentos', 'resolucao_problemas'],
+    start: 'n1',
+    nodes: nodes(
+      dlg('n1', 'Seu Jorge (Almoxarife)', 'No fechamento, confira o que voltou do campo e o que segue na prateleira. Material sem identificação não entra no estoque.', 'n2'),
+      obj('n2', 'Interaja com a bancada de conferência', 'interact', 'bancada_almox', 'n3'),
+      dec('n3', 'Uma peça retornou sem identificação. O que você faz?', [
+        safe('a', 'Separo a peça e confiro no cadastro de materiais antes de guardar.', 'n4', 'Correto. A identificação garante rastreabilidade e evita aplicar a peça errada.', 20, { competency: 'identificacao_equipamentos' }),
+        neutral('b', 'Guardo na prateleira mais próxima para organizar depois.', 'n4', 'Sem identificação, a peça pode ser aplicada incorretamente. Confira antes de guardar.', 10, { competency: 'resolucao_problemas', reference: 'doc-material-postes' }),
+        unsafe('c', 'Descarto a peça para não sujar o estoque.', 'Simulação interrompida: descartar material sem conferência gera perda e quebra a rastreabilidade.', 'doc-material-postes', { competency: 'resolucao_problemas' }),
+      ], 'Você'),
+      obj('n4', 'Consulte o documento sobre postes e materiais', 'read', 'doc-material-postes', 'n5'),
+      dec('n5', 'Por que a identificação do material importa?', [
+        safe('a', 'Porque garante rastreabilidade, conferência correta e aplicação segura.', 'fim', 'Correto.', 15, { competency: 'identificacao_equipamentos' }),
+        neutral('b', 'Apenas para deixar a prateleira mais bonita.', 'fim', 'Não. A identificação é parte do controle de materiais.', 0, { competency: 'identificacao_equipamentos', reference: 'doc-material-postes' }),
+      ], 'Seu Jorge (Almoxarife)'),
+      end('fim', 'Fechamento concluído com estoque conferido e rastreável.'),
+    ),
+  },
+  {
+    ...base,
+    id: 'm19-setor-instrutor', name: 'Preparando uma aula prática', category: 'fundamentos_eletrotecnica', difficulty: 2, region: 'vila', giverNpc: 'instrutor',
+    description: 'Prepare uma aula prática que comece pela integração e pelos limites do simulador.', prerequisites: {}, xp: 140,
+    references: ['doc-treinamento-integracao', 'doc-eletrotecnica-fundamentos'], competencies: ['conhecimento_tecnico', 'trabalho_equipe'],
+    start: 'n1',
+    nodes: nodes(
+      dlg('n1', 'Instrutora Ana', 'Sua aula prática precisa começar pela integração: regras, riscos e canal de dúvidas. Depois vêm os conceitos.', 'n2'),
+      obj('n2', 'Vá ao Centro de Treinamento', 'visit', 'treinamento', 'n3'),
+      dec('n3', 'Um aluno pergunta se o jogo vale como treinamento real. O que você responde?', [
+        safe('a', 'Explico que o jogo é educacional, reforça conceitos e não substitui formação, certificação ou autorização.', 'n4', 'Correto. O simulador nunca substitui treinamento formal.', 20, { competency: 'conhecimento_tecnico' }),
+        neutral('b', 'Digo que vale como uma introdução divertida ao assunto.', 'n4', 'Como introdução, sim; como substituição de treinamento, não. A distinção precisa ficar clara.', 10, { competency: 'trabalho_equipe', reference: 'doc-treinamento-integracao' }),
+        unsafe('c', 'Digo que substitui o treinamento prático, porque simula tudo.', 'Simulação interrompida: nenhum simulador substitui formação formal, prática supervisionada e autorização.', 'doc-treinamento-integracao', { competency: 'seguranca' }),
+      ], 'Você'),
+      obj('n4', 'Consulte o documento de integração de colaboradores', 'read', 'doc-treinamento-integracao', 'n5'),
+      dec('n5', 'Como fechar a aula?', [
+        safe('a', 'Recapitulo os riscos, retomo os conceitos e abro espaço para dúvidas.', 'fim', 'Correto. Fechar com recapitulação e escuta consolida o aprendizado.', 15, { competency: 'trabalho_equipe' }),
+        neutral('b', 'Entrego a lista de leitura e encerro.', 'fim', 'A leitura complementa, mas o fechamento da aula pede recapitulação e dúvidas.', 0, { competency: 'conhecimento_tecnico', reference: 'doc-treinamento-integracao' }),
+      ], 'Instrutora Ana'),
+      end('fim', 'Aula prática preparada com integração, conceitos e limites claros.'),
+    ),
+  },
+  {
+    ...base,
+    id: 'm20-setor-operador', name: 'Leitura do diagrama da subestação', category: 'inspecao_equipamentos', difficulty: 3, region: 'subestacao', giverNpc: 'supervisor',
+    description: 'Leia o diagrama unifilar fictício e pratique a inspeção sem operar equipamentos.', prerequisites: {}, xp: 160,
+    references: ['doc-diagrama-fluxo', 'doc-diagrama-simbologia'], competencies: ['identificacao_equipamentos', 'interpretacao_projetos'],
+    start: 'n1',
+    nodes: nodes(
+      dlg('n1', 'Supervisora Helena', 'Antes de qualquer inspeção, leia o diagrama. Ele mostra o caminho da energia e a função de cada equipamento.', 'n2'),
+      obj('n2', 'Consulte o diagrama unifilar da subestação', 'interact', 'diagrama_se', 'n3'),
+      dec('n3', 'No diagrama, o disjuntor aparece entre o barramento e o transformador. O que isso representa?', [
+        safe('a', 'Um equipamento de manobra e proteção no caminho da energia.', 'n4', 'Correto, em nível conceitual.', 20, { competency: 'identificacao_equipamentos' }),
+        neutral('b', 'Um ponto de medição de consumo.', 'n4', 'Não. A medição é representada por outro símbolo. Revise a legenda do diagrama.', 0, { competency: 'interpretacao_projetos', reference: 'doc-diagrama-simbologia' }),
+      ], 'Você'),
+      obj('n4', 'Inspecione o painel de comando', 'interact', 'painel_se', 'n5'),
+      dec('n5', 'O painel indica um alarme de proteção. Qual é a sua ação?', [
+        safe('a', 'Registro o alarme e comunico imediatamente à supervisão e ao centro de operação, sem operar nada.', 'fim', 'Correto. Inspeção visual não inclui manobra.', 25, { competency: 'seguranca' }),
+        neutral('b', 'Aguardo alguém aparecer para comentar o alarme.', 'fim', 'Aguardar sem comunicar deixa a condição sem tratamento. O alarme deve ser comunicado imediatamente.', 5, { competency: 'resolucao_problemas', reference: 'doc-diagrama-fluxo' }),
+        unsafe('c', 'Rearmo o disjuntor para limpar o alarme.', 'Simulação interrompida: manobras exigem autorização, comunicação e procedimento. Inspeção não opera equipamentos.', 'doc-diagrama-fluxo', { competency: 'seguranca' }),
+      ], 'Você'),
+      end('fim', 'Diagrama interpretado e alarme comunicado sem manobra indevida.'),
+    ),
+  },
 ];
 
 export function getMission(id: string): Mission | undefined {

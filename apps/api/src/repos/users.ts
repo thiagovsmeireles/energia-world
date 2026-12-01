@@ -4,6 +4,8 @@ import { buildSet, json } from '../lib/sql';
 
 export interface UserRow {
   id: string;
+  /** Login do jogador (null em contas antigas criadas apenas com e-mail). */
+  username: string | null;
   email: string;
   password_hash: string;
   name: string;
@@ -18,10 +20,10 @@ export interface UserRow {
 }
 
 const COLS =
-  'id, email, password_hash, name, nickname, role, team_id, active, tokens_valid_after, created_at, last_seen_at, anonymized_at';
+  'id, username, email, password_hash, name, nickname, role, team_id, active, tokens_valid_after, created_at, last_seen_at, anonymized_at';
 
 export function toUserPublic(u: UserRow): UserPublic {
-  return { id: u.id, email: u.email, name: u.name, nickname: u.nickname, role: u.role, teamId: u.team_id, active: u.active };
+  return { id: u.id, username: u.username, email: u.email, name: u.name, nickname: u.nickname, role: u.role, teamId: u.team_id, active: u.active };
 }
 
 /** Conta utilizável: ativa e não anonimizada. */
@@ -35,6 +37,26 @@ export async function findUserById(q: Queryable, id: string): Promise<UserRow | 
 export async function findUserByEmail(q: Queryable, email: string): Promise<UserRow | null> {
   const r = await q.query<UserRow>(`SELECT ${COLS} FROM users WHERE lower(email) = lower($1)`, [email.trim()]);
   return r.rows[0] ?? null;
+}
+
+/** Login por usuário, e-mail ou apelido (prioriza usuário, depois e-mail, depois apelido). */
+export async function findUserByLogin(q: Queryable, identifier: string): Promise<UserRow | null> {
+  const r = await q.query<UserRow>(
+    `SELECT ${COLS} FROM users
+     WHERE lower(username) = lower($1) OR lower(email) = lower($1) OR lower(nickname) = lower($1)
+     ORDER BY CASE WHEN lower(username) = lower($1) THEN 0 WHEN lower(email) = lower($1) THEN 1 ELSE 2 END
+     LIMIT 1`,
+    [identifier.trim()],
+  );
+  return r.rows[0] ?? null;
+}
+
+export async function usernameTaken(q: Queryable, username: string, exceptId?: string): Promise<boolean> {
+  const r = await q.query(`SELECT 1 FROM users WHERE lower(username) = lower($1) AND id <> $2`, [
+    username.trim(),
+    exceptId ?? '00000000-0000-0000-0000-000000000000',
+  ]);
+  return r.rows.length > 0;
 }
 
 export async function findUserByNickname(q: Queryable, nickname: string): Promise<UserRow | null> {
@@ -60,6 +82,7 @@ export async function nicknameTaken(q: Queryable, nickname: string, exceptId?: s
 
 export interface NewUser {
   id: string;
+  username?: string | null;
   email: string;
   passwordHash: string;
   name: string;
@@ -70,14 +93,15 @@ export interface NewUser {
 
 export async function insertUser(q: Queryable, u: NewUser): Promise<UserRow> {
   const r = await q.query<UserRow>(
-    `INSERT INTO users (id, email, password_hash, name, nickname, role, team_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COLS}`,
-    [u.id, u.email.trim(), u.passwordHash, u.name.trim(), u.nickname.trim(), u.role, u.teamId],
+    `INSERT INTO users (id, username, email, password_hash, name, nickname, role, team_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${COLS}`,
+    [u.id, u.username?.trim() ?? null, u.email.trim(), u.passwordHash, u.name.trim(), u.nickname.trim(), u.role, u.teamId],
   );
   return r.rows[0]!;
 }
 
 export interface UserPatch {
+  username?: string | null;
   email?: string;
   name?: string;
   nickname?: string;
@@ -92,6 +116,7 @@ export interface UserPatch {
 export async function updateUser(q: Queryable, id: string, patch: UserPatch): Promise<UserRow | null> {
   const { clause, values } = buildSet(
     {
+      username: patch.username,
       email: patch.email,
       name: patch.name,
       nickname: patch.nickname,
@@ -134,7 +159,7 @@ export async function listUsers(q: Queryable, f: UserFilter = {}): Promise<UserR
     // Escapa curingas do LIKE vindos do usuário.
     params.push(`%${f.q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     const p = `$${params.length}`;
-    where.push(`(lower(name) LIKE ${p} OR lower(email) LIKE ${p} OR lower(nickname) LIKE ${p})`);
+    where.push(`(lower(name) LIKE ${p} OR lower(email) LIKE ${p} OR lower(nickname) LIKE ${p} OR lower(username) LIKE ${p})`);
   }
   const sql = `SELECT ${COLS} FROM users ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY lower(name), id LIMIT 1000`;
   return (await q.query<UserRow>(sql, params)).rows;

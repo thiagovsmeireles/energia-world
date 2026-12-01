@@ -23,6 +23,7 @@ import { registerInternalRoutes } from './routes/internal';
 import { registerLibraryRoutes } from './routes/library';
 import { registerMissionRoutes } from './routes/missions';
 import { registerPlayerRoutes } from './routes/player';
+import { registerShopRoutes } from './routes/shop';
 import { registerSocialRoutes } from './routes/social';
 import { seedDatabase } from './seed';
 import { UploadStore } from './services/storage';
@@ -99,6 +100,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   const guards = createGuards(app, ctx);
   registerAuthRoutes(app, ctx, guards);
   registerPlayerRoutes(app, ctx, guards);
+registerShopRoutes(app, ctx, guards);
   registerMissionRoutes(app, ctx, guards);
   registerLibraryRoutes(app, ctx, guards);
   registerSocialRoutes(app, ctx, guards);

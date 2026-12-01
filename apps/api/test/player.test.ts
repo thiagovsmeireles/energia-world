@@ -34,6 +34,19 @@ describe('perfil', () => {
     expect((await client.put('/api/profile', { track: null })).body.track).toBeNull();
   });
 
+  it('escolhe e troca de setor sem perder progresso', async () => {
+    const { client } = await registerPlayer(env.app, 'setor');
+    const first = await client.put('/api/profile', { sector: 'ELETRICISTA' });
+    expect(first.status).toBe(200);
+    expect(first.body.sector).toBe('ELETRICISTA');
+    expect(typeof first.body.characterCreatedAt).toBe('string');
+    const created = first.body.characterCreatedAt;
+    const changed = await client.put('/api/profile', { sector: 'SEGURANCA_TRABALHO' });
+    expect(changed.body.sector).toBe('SEGURANCA_TRABALHO');
+    expect(changed.body.characterCreatedAt).toBe(created);
+    expect((await client.put('/api/profile', { sector: 'INVALIDO' })).status).toBe(400);
+  });
+
   it('troca de apelido valida regras e unicidade', async () => {
     const a = await registerPlayer(env.app, 'nick_a');
     await registerPlayer(env.app, 'nick_b');
@@ -58,7 +71,7 @@ describe('progresso e kit do almoxarifado', () => {
     const { client } = await registerPlayer(env.app, 'prog');
     const r = await client.get('/api/progress');
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ xp: 0, level: 1, levelInfo: { level: 1, current: 0 } });
+    expect(r.body).toMatchObject({ xp: 0, level: 1, coins: 0, unlocks: [], upgrades: {}, levelInfo: { level: 1, current: 0 } });
     expect(r.body.inventory.map((i: any) => i.itemId).sort()).toEqual(['cracha', 'prancheta']);
     expect(Array.isArray(r.body.recommendations)).toBe(true);
   });
