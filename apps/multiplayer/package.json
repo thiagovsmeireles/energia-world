@@ -7,8 +7,10 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "build": "tsc --noEmit && tsup src/index.ts --format esm --platform node --target node22 --out-dir dist --clean --no-external @energia/shared --no-external @energia/contracts --no-external @energia/game-core --no-external @energia/moderation --no-external @energia/missions --no-external @energia/knowledge",
-    "typecheck": "tsc --noEmit"
+    "build": "tsc --noEmit && tsup",
+    "typecheck": "tsc --noEmit",
+    "smoke": "tsx scripts/smoke.ts",
+    "test": "vitest run --root ../.. apps/multiplayer"
   },
   "dependencies": {
     "@colyseus/redis-presence": "^0.16.4",

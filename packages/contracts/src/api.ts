@@ -28,7 +28,7 @@ import type {
   Track,
   UserPublic,
 } from '@energia/shared';
-import type { DecisionLog, Mission, MissionCategory, MissionOutcome, MissionRun, ValidationIssue, WorldAction } from '@energia/missions';
+import type { DecisionLog, Mission, MissionCategory, MissionNode, MissionOutcome, MissionRun, ValidationIssue, WorldAction } from '@energia/missions';
 import type { CategoryId, DocAttachment, KnowledgeDoc } from '@energia/knowledge';
 
 // ───────────────────────────── Infra ─────────────────────────────
@@ -89,7 +89,10 @@ export const API = {
   missions: {
     /** GET → MissionSummary[] [auth] (somente PUBLICADO, com disponibilidade calculada para o jogador). */
     list: '/api/missions',
-    /** GET → Mission [auth] (somente PUBLICADO para jogadores). */
+    /**
+     * GET → PlayerMission [auth] (somente PUBLICADO). Opções de decisão vêm SEM segurança/pontos/feedback/
+     * interrupção/referência — o gabarito nunca vai ao jogador; o feedback chega após a escolha em StepResponse.log.
+     */
     get: (id: string) => `/api/missions/${e(id)}`,
     /** POST → StartRunResponse [auth]. 422 se pré-requisitos pendentes. Abandona execução ATIVA anterior da mesma missão. */
     startRun: (id: string) => `/api/missions/${e(id)}/runs`,
@@ -292,6 +295,21 @@ export interface MissionSummary {
   completed: boolean;
   lastOutcome: 'SUCESSO' | 'PARCIAL' | 'INTERROMPIDA' | null;
 }
+
+/** Opção de decisão como o JOGADOR a vê antes de escolher (sem gabarito). */
+export interface PlayerChoice {
+  id: string;
+  text: string;
+}
+
+export type PlayerMissionNode =
+  | Extract<MissionNode, { type: 'dialogo' }>
+  | Extract<MissionNode, { type: 'objetivo' }>
+  | { id: string; type: 'decisao'; speaker?: string; prompt: string; choices: PlayerChoice[] }
+  | Extract<MissionNode, { type: 'fim' }>;
+
+/** Missão publicada como o jogador a recebe: mesma estrutura de Mission, decisões sem gabarito. */
+export type PlayerMission = Omit<Mission, 'nodes'> & { nodes: Record<string, PlayerMissionNode> };
 
 export interface StartRunResponse {
   runId: string;
