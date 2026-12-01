@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
-    "build": "tsc --noEmit && tsup src/server.ts --format esm --platform node --target node22 --out-dir dist --clean --no-external @energia/shared --no-external @energia/contracts --no-external @energia/missions --no-external @energia/knowledge --no-external @energia/game-core --no-external @energia/moderation",
+    "build": "tsc --noEmit && tsup",
     "typecheck": "tsc --noEmit",
     "migrate": "tsx src/db/migrate-cli.ts"
   },
