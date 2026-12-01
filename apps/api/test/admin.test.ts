@@ -26,7 +26,8 @@ describe('RBAC das rotas administrativas', () => {
     { name: 'dashboard', method: 'GET', url: '/api/admin/dashboard', allowed: ['admin', 'gestor', 'instrutor', 'tst', 'supervisor'] },
     { name: 'users', method: 'GET', url: '/api/admin/users', allowed: ['admin', 'gestor', 'instrutor', 'supervisor'] },
     { name: 'teams', method: 'GET', url: '/api/admin/teams', allowed: ['admin', 'gestor', 'instrutor', 'supervisor'] },
-    { name: 'missions', method: 'GET', url: '/api/admin/missions', allowed: ['admin', 'gestor', 'instrutor', 'tst', 'supervisor', 'colab'] },
+    // Lista admin traz o gabarito completo: jamais acessível ao colaborador (ele usa /api/missions sem gabarito).
+    { name: 'missions', method: 'GET', url: '/api/admin/missions', allowed: ['admin', 'gestor', 'instrutor', 'tst', 'supervisor'] },
     { name: 'trainings', method: 'GET', url: '/api/admin/trainings', allowed: ['admin', 'gestor', 'instrutor'] },
     { name: 'assessments', method: 'GET', url: '/api/admin/assessments', allowed: ['admin', 'gestor', 'instrutor', 'supervisor'] },
     { name: 'indicators', method: 'GET', url: '/api/admin/indicators', allowed: ['admin', 'gestor', 'instrutor', 'tst', 'supervisor'] },

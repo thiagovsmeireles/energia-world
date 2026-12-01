@@ -44,8 +44,15 @@ describe('registro e login', () => {
     expect(me.status).toBe(200);
     expect(me.body.progress).toMatchObject({ xp: 0, level: 1 });
     expect(me.body.profile.appearance.ppe).toMatchObject({ helmet: true, boots: true });
-    expect(me.body.permissions).toEqual(expect.arrayContaining(['library:view', 'missions:view']));
-    expect(me.body.permissions).not.toContain('users:manage');
+    // Jogador não tem permissões do painel administrativo (acesso ao jogo é só por autenticação).
+    expect(me.body.permissions).toEqual([]);
+    // Regressão: GET /api/admin/missions devolve o gabarito completo — nunca pode abrir para jogadores.
+    const asPlayer = new Client(env.app, r.body.token);
+    expect((await asPlayer.get('/api/admin/missions')).status).toBe(403);
+    expect((await asPlayer.get('/api/library/docs?all=1')).status).toBe(403);
+    // ...mas o jogo continua acessível pelas rotas de jogador.
+    expect((await asPlayer.get('/api/missions')).status).toBe(200);
+    expect((await asPlayer.get('/api/library/docs')).status).toBe(200);
   });
 
   it('valida entrada: senha curta, e-mail inválido, apelido inválido', async () => {

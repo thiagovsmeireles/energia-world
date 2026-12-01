@@ -56,7 +56,12 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'dashboard:view', 'users:view', 'missions:view', 'library:view', 'assessments:view', 'indicators:view',
     'indicators:individual', 'reports:view', 'moderation:act',
   ],
-  COLABORADOR: ['library:view', 'missions:view'],
+  /**
+   * Colaborador não tem permissões do PAINEL. Tudo o que o jogador usa (missões publicadas sem gabarito,
+   * biblioteca publicada, progresso) é liberado só por autenticação nas rotas de jogador. Conceder
+   * missions:view aqui abriria GET /api/admin/missions — com o gabarito completo — a qualquer jogador.
+   */
+  COLABORADOR: [],
 };
 
 export function can(role: Role | undefined | null, permission: Permission): boolean {
