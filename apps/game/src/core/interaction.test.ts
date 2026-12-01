@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildingDoorCandidate, resolveTarget, distanceTo, pointInRect, type Candidate } from './interaction';
+import {
+  buildingDoorCandidate,
+  distanceTo,
+  findTriggeredPortal,
+  pointInRect,
+  rectIntersects,
+  resolveTarget,
+  type Candidate,
+} from './interaction';
 import type { MapObject } from '@energia/game-core';
 
 const npc = (id: string, x: number, y: number): Candidate => ({ kind: 'npc', id, label: id, verb: 'Falar com', x, y, radius: 46 });
@@ -38,5 +46,23 @@ describe('buildingDoorCandidate', () => {
     const door = buildingDoorCandidate(house);
     expect(door).toMatchObject({ kind: 'building', id: 'casa1', label: 'Residência 1', verb: 'Entrar em', x: 26 * 32 + 16, y: 28 * 32, radius: 48 });
     expect(resolveTarget({ x: door.x, y: door.y + 20, dir: 'up' }, [door])?.id).toBe('casa1');
+  });
+});
+
+describe('findTriggeredPortal em veículos', () => {
+  const eastPortal = { name: 'rede', x: 55 * 32, y: 18 * 32, width: 32, height: 4 * 32 };
+
+  it('detecta portal leste quando um caminhão encosta próximo à borda do mapa', () => {
+    expect(rectIntersects({ x: 0, y: 0, w: 10, h: 10 }, { x: 8, y: 8, w: 10, h: 10 })).toBe(true);
+    const truckBody = { x: 1738, y: 600, w: 32, h: 32 }; // pára em x=1770 na colisão do mundo antes do portal x=1760..1792
+    const triggered = findTriggeredPortal({ x: 1754, y: 616 }, truckBody, [eastPortal], true);
+    expect(triggered?.name).toBe('rede');
+  });
+
+  it('a pé exige entrar efetivamente no retângulo do portal', () => {
+    const outside = findTriggeredPortal({ x: 1748, y: 616 }, null, [eastPortal], false);
+    expect(outside).toBeNull();
+    const inside = findTriggeredPortal({ x: 1765, y: 616 }, null, [eastPortal], false);
+    expect(inside?.name).toBe('rede');
   });
 });

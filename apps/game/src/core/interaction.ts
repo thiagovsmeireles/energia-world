@@ -73,3 +73,36 @@ export function resolveTarget(player: { x: number; y: number; dir: Direction }, 
 export function pointInRect(x: number, y: number, r: Rect): boolean {
   return x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 }
+
+export function rectIntersects(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+/**
+ * Detecta portal disparado a pé ou em veículo.
+ * Em veículo, expande a área de disparo em 26 px para dentro do mapa e testa interseção com a hitbox do veículo,
+ * garantindo que caminhões e carros atravessem o portal antes de bater na borda do mundo.
+ */
+export function findTriggeredPortal<T extends { x: number; y: number; width: number; height: number }>(
+  pos: { x: number; y: number },
+  bodyRect: Rect | null,
+  portals: readonly T[],
+  inVehicle: boolean,
+): T | null {
+  for (const p of portals) {
+    if (!inVehicle) {
+      if (pointInRect(pos.x, pos.y, { x: p.x, y: p.y, w: p.width, h: p.height })) return p;
+      continue;
+    }
+    const pad = 26;
+    const expanded: Rect = {
+      x: p.x - pad,
+      y: p.y - pad,
+      w: p.width + pad * 2,
+      h: p.height + pad * 2,
+    };
+    if (bodyRect && rectIntersects(bodyRect, expanded)) return p;
+    if (pointInRect(pos.x, pos.y, expanded)) return p;
+  }
+  return null;
+}

@@ -9,6 +9,7 @@ import {
   type ChatMessageSnapshot,
   type ClientPacket,
   type RemotePlayerSnapshot,
+  type RemoteVehicleSnapshot,
   type ServerPacket,
 } from './protocol';
 
@@ -21,6 +22,7 @@ export interface SocketAttachment {
   y: number;
   dir: CfDirection;
   moving: boolean;
+  vehicle: RemoteVehicleSnapshot | null;
   joined: boolean;
   msgTimes: number[];
 }
@@ -96,6 +98,18 @@ function moderateChatText(raw: string): { text: string; masked: boolean; blocked
   return { text: result, masked, blocked: false };
 }
 
+function sanitizeVehicle(raw: unknown): RemoteVehicleSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const v = raw as Partial<RemoteVehicleSnapshot>;
+  if (typeof v.id !== 'string' || !v.id.trim()) return null;
+  const id = v.id.trim().slice(0, 32);
+  const angle = typeof v.angle === 'number' && Number.isFinite(v.angle) ? Math.round(v.angle * 100) / 100 : 0;
+  const role = v.role === 'passenger' ? 'passenger' : 'driver';
+  const seat = typeof v.seat === 'number' && Number.isFinite(v.seat) ? Math.max(0, Math.min(2, Math.floor(v.seat))) : 0;
+  const driverId = typeof v.driverId === 'string' && v.driverId.trim() ? v.driverId.trim().slice(0, 32) : undefined;
+  return { id, angle, role, seat, ...(driverId ? { driverId } : {}) };
+}
+
 function readAttachment(ws: ManagedSocket): SocketAttachment | null {
   const raw = ws.deserializeAttachment();
   if (!raw || typeof raw !== 'object') return null;
@@ -110,6 +124,7 @@ function readAttachment(ws: ManagedSocket): SocketAttachment | null {
     y: typeof a.y === 'number' ? a.y : 600,
     dir: isValidDirection(a.dir) ? a.dir : 'down',
     moving: Boolean(a.moving),
+    vehicle: sanitizeVehicle(a.vehicle),
     joined: Boolean(a.joined),
     msgTimes: Array.isArray(a.msgTimes) ? a.msgTimes.filter((n): n is number => typeof n === 'number') : [],
   };
@@ -125,6 +140,7 @@ function toSnapshot(att: SocketAttachment): RemotePlayerSnapshot {
     y: att.y,
     dir: att.dir,
     moving: att.moving,
+    vehicle: att.vehicle,
   };
 }
 
@@ -152,6 +168,7 @@ export class RoomEngine {
       y: 600,
       dir: 'down',
       moving: false,
+      vehicle: null,
       joined: false,
       msgTimes: [],
     };
@@ -190,6 +207,7 @@ export class RoomEngine {
       att.y = clampCoord(pkt.y, 600);
       att.dir = isValidDirection(pkt.dir) ? pkt.dir : 'down';
       att.moving = false;
+      att.vehicle = pkt.vehicle !== undefined ? sanitizeVehicle(pkt.vehicle) : att.vehicle;
       att.joined = true;
       ws.serializeAttachment(att);
 
@@ -226,6 +244,7 @@ export class RoomEngine {
       att.y = clampCoord(pkt.y, att.y);
       att.dir = isValidDirection(pkt.dir) ? pkt.dir : att.dir;
       att.moving = Boolean(pkt.moving);
+      if (pkt.vehicle !== undefined) att.vehicle = sanitizeVehicle(pkt.vehicle);
       ws.serializeAttachment(att);
       this.broadcastOthers(ws, {
         t: 'move',
@@ -235,6 +254,7 @@ export class RoomEngine {
         y: att.y,
         dir: att.dir,
         moving: att.moving,
+        vehicle: att.vehicle,
       });
       return;
     }
@@ -245,6 +265,7 @@ export class RoomEngine {
       att.y = clampCoord(pkt.y, att.y);
       att.dir = isValidDirection(pkt.dir) ? pkt.dir : att.dir;
       att.moving = false;
+      if (pkt.vehicle !== undefined) att.vehicle = sanitizeVehicle(pkt.vehicle);
       ws.serializeAttachment(att);
       this.broadcastOthers(ws, { t: 'profile', player: toSnapshot(att) });
       return;

@@ -3,6 +3,7 @@ import { MSG, ROOMS, type ClientChatMsg, type ServerChatMsg, type ServerSystemMs
 import type { CharacterAppearance, Direction, RegionId } from '@energia/shared';
 import { gameApi } from '../core/gameApi';
 import { CF_MP_URL, MP_URL, USE_CF_MULTIPLAYER, USE_P2P_MULTIPLAYER } from '../core/config';
+import type { RemoteVehicleState } from '../world/RemotePlayers';
 import { CfWebsocketSession } from './cfMultiplayer';
 import {
   DEFAULT_P2P_ROOM,
@@ -470,9 +471,9 @@ class MultiplayerClient {
     this.known.clear();
   }
 
-  sendMove(x: number, y: number, dir: Direction, moving: boolean) {
+  sendMove(x: number, y: number, dir: Direction, moving: boolean, vehicle: RemoteVehicleState | null = null) {
     if (this.cf && this.current.status === 'online') {
-      this.cf.sendMove(x, y, dir, moving);
+      this.cf.sendMove(x, y, dir, moving, vehicle);
       return;
     }
     if (this.p2p && this.current.status === 'online') {

@@ -8,6 +8,7 @@ import type {
   ServerSystemMsg,
 } from '@energia/shared';
 import type { WorldController } from '../core/gameApi';
+import type { RemoteVehicleState } from '../world/RemotePlayers';
 import { normalizeRoomCode } from './p2pMultiplayer';
 
 export type { CharacterAppearance, Direction, RegionId };
@@ -32,6 +33,7 @@ export interface CfLocalState {
   y: number;
   dir: Direction;
   moving: boolean;
+  vehicle?: RemoteVehicleState | null;
 }
 
 export interface CfSessionHooks {
@@ -56,6 +58,7 @@ interface CfRemotePlayer {
   y: number;
   dir: Direction;
   moving: boolean;
+  vehicle: RemoteVehicleState | null;
   renderedInWorld: boolean;
 }
 
@@ -73,6 +76,7 @@ type IncomingPacket =
         y: number;
         dir: Direction;
         moving: boolean;
+        vehicle?: RemoteVehicleState | null;
       }[];
       history: {
         id: string;
@@ -96,11 +100,21 @@ type IncomingPacket =
         y: number;
         dir: Direction;
         moving: boolean;
+        vehicle?: RemoteVehicleState | null;
       };
       totalInRoom: number;
     }
   | { t: 'leave'; id: string; totalInRoom: number }
-  | { t: 'move'; id: string; region: RegionId; x: number; y: number; dir: Direction; moving: boolean }
+  | {
+      t: 'move';
+      id: string;
+      region: RegionId;
+      x: number;
+      y: number;
+      dir: Direction;
+      moving: boolean;
+      vehicle?: RemoteVehicleState | null;
+    }
   | {
       t: 'profile';
       player: {
@@ -112,6 +126,7 @@ type IncomingPacket =
         y: number;
         dir: Direction;
         moving: boolean;
+        vehicle?: RemoteVehicleState | null;
       };
     }
   | {
@@ -237,6 +252,7 @@ export class CfWebsocketSession {
         x: Math.round(this.local.x),
         y: Math.round(this.local.y),
         dir: this.local.dir,
+        vehicle: this.local.vehicle ?? null,
       });
       this.heartbeatTimer = setInterval(() => {
         if (this.ws?.readyState === 1) {
@@ -353,6 +369,7 @@ export class CfWebsocketSession {
       peer.y = Number.isFinite(pkt.y) ? pkt.y : peer.y;
       peer.dir = asDir(pkt.dir);
       peer.moving = Boolean(pkt.moving);
+      if (pkt.vehicle !== undefined) peer.vehicle = pkt.vehicle ?? null;
       this.syncPeerInWorld(peer);
       if (prevRegion !== peer.region) this.emitCounts();
       return;
@@ -392,6 +409,7 @@ export class CfWebsocketSession {
     y: number;
     dir: Direction;
     moving: boolean;
+    vehicle?: RemoteVehicleState | null;
   }) {
     const prev = this.peers.get(raw.id);
     const appearance = parseAppearance(raw.appearanceJson);
@@ -406,6 +424,7 @@ export class CfWebsocketSession {
       y: Number.isFinite(raw.y) ? raw.y : 600,
       dir: asDir(raw.dir),
       moving: Boolean(raw.moving),
+      vehicle: raw.vehicle ?? null,
       renderedInWorld: prev?.renderedInWorld ?? false,
     };
     this.peers.set(raw.id, state);
@@ -433,10 +452,11 @@ export class CfWebsocketSession {
         x: peer.x,
         y: peer.y,
         dir: peer.dir,
+        vehicle: peer.vehicle,
       });
       peer.renderedInWorld = true;
     } else {
-      world.remote.move(peer.id, peer.x, peer.y, peer.dir, peer.moving);
+      world.remote.move(peer.id, peer.x, peer.y, peer.dir, peer.moving, peer.vehicle);
     }
   }
 
@@ -485,11 +505,12 @@ export class CfWebsocketSession {
     });
   }
 
-  sendMove(x: number, y: number, dir: Direction, moving: boolean) {
+  sendMove(x: number, y: number, dir: Direction, moving: boolean, vehicle: RemoteVehicleState | null = null) {
     this.local.x = x;
     this.local.y = y;
     this.local.dir = dir;
     this.local.moving = moving;
+    this.local.vehicle = vehicle;
     if (!this.active) return;
 
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -502,6 +523,7 @@ export class CfWebsocketSession {
       y: Math.round(y),
       dir,
       moving,
+      vehicle,
     });
   }
 

@@ -5028,6 +5028,41 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "CD-01"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "CE1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT Compacta 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-04 Expansão"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 300 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "espacador_deslocado"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Nova rede compacta protegida em expansão urbana."
             }
           ]
         },
@@ -5049,6 +5084,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "CD-02"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "ESTAI"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV + Estai"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-04 Expansão"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 600 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Ponto terminal estaiado equilibrando o fim do novo lance urbano."
             }
           ]
         },

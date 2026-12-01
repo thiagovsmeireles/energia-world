@@ -3,7 +3,7 @@ import type { CharacterAppearance, Direction, RegionId } from '@energia/shared';
 import { audio } from '../audio/AudioService';
 import type { OneShot } from '../world/CharacterActor';
 import type { NpcMarker } from '../world/NpcActor';
-import type { RemotePlayerInit } from '../world/RemotePlayers';
+import type { RemotePlayerInit, RemoteVehicleState } from '../world/RemotePlayers';
 import { gameEvents, type InteractionTargetInfo } from './events';
 import { session } from './session';
 
@@ -25,7 +25,7 @@ export interface NpcSnapshot { id: string; name: string; role: string; x: number
 
 export interface RemoteApi {
   add(p: RemotePlayerInit): void;
-  move(id: string, x: number, y: number, dir: Direction, moving: boolean): void;
+  move(id: string, x: number, y: number, dir: Direction, moving: boolean, vehicle?: RemoteVehicleState | null): void;
   setAppearance(id: string, a: CharacterAppearance): void;
   say(id: string, text: string, ms?: number): void;
   play(id: string, anim: OneShot, ms?: number): void;

@@ -4689,6 +4689,41 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "RM-01"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "U1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV (Mono Topo)"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "RM-01 Rural Oeste"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 10m / 300 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "alca_frouxa_rural"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Ramal monofásico sem cruzeta com pino de topo."
             }
           ]
         },
@@ -4710,6 +4745,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "RM-02"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "U3"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV (Mono Terminal)"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "RM-01 Rural Oeste"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 10m / 300 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Terminal monofásico no topo com cadeia polimérica."
             }
           ]
         },
@@ -4763,6 +4828,41 @@
               "name": "kind",
               "type": "string",
               "value": "trafo"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "CP-12"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "ET"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV → 380/220 V"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-02 Rural Leste"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 12m / 600 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "aterramento_rompido"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Posto transformador de campo (Estrutura 12) com aterramento a verificar."
             }
           ]
         },

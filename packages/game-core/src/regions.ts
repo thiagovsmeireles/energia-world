@@ -52,9 +52,11 @@ function buildVila(): TiledMap {
   // Edifícios (sul)
   b.building('supervisao', 'Sala de Supervisão', 5, 24, 8, 6, { roof: '#B03A2E', action: 'supervisao' });
   b.rect(14, 25, 5, 5, TILE.CONCRETE).reserve(14, 25, 5, 5);
+  b.rect(19, 26, 8, 3, TILE.CONCRETE).reserve(19, 26, 8, 3);
   b.addObject('vehicle', 'cesto', 15, 26, 2, 3, { vehicleId: 'cesto' });
   b.building('garagem', 'Garagem', 33, 23, 11, 6, { roof: '#5B6770', wall: '#c9c4ba', action: 'garagem' });
   b.building('almox', 'Almoxarifado', 46, 23, 8, 6, { roof: '#E0A800', action: 'almox' });
+  b.rect(29, 32, 2, 3, TILE.CONCRETE).reserve(29, 32, 2, 3);
   b.rect(30, 31, 16, 6, TILE.CONCRETE).reserve(30, 31, 16, 6);
   b.addObject('vehicle', 'caminhonete', 31, 32, 2, 3, { vehicleId: 'caminhonete' });
   b.addObject('vehicle', 'supervisao', 35, 32, 2, 3, { vehicleId: 'supervisao' });
@@ -63,6 +65,24 @@ function buildVila(): TiledMap {
   b.addObject('interact', 'bancada_almox', 51, 30, 2, 1, { label: 'Bancada de conferência', sprite: 'bancada', action: 'conferencia' });
   for (const x of [9, 50]) b.rect(x, 22, 1, 2, TILE.SIDEWALK);
   b.rect(9, 31, 1, 2, TILE.SIDEWALK);
+  // Postes de instrução na Vila (para inspeção e manutenção prática logo no início)
+  b.reserve(16, 15, 1, 2).addObject('pole', 'poste', 16, 16, 1, 1, {
+    line: 'treino', kind: 'normal', poleCode: 'VL-01', structureCode: 'N1',
+    voltage: 'MT 13,8 kV (Treino)', circuit: 'Treino Vila', poleSpec: 'DT 11m / 300 daN',
+    defectId: 'isolador_trincado',
+    notes: 'Poste didático em frente ao Centro/Praça para praticar inspeção e manutenção.',
+  });
+  b.reserve(35, 15, 1, 2).addObject('pole', 'poste', 35, 16, 1, 1, {
+    line: 'treino', kind: 'normal', poleCode: 'VL-02', structureCode: 'U1',
+    voltage: 'MT 13,8 kV (Mono Topo)', circuit: 'Treino Rural U1', poleSpec: 'DT 11m / 300 daN',
+    defectId: 'alca_frouxa_rural',
+    notes: 'Estrutura monofásica sem cruzeta (pino direto no topo).',
+  });
+  b.reserve(44, 15, 1, 2).addObject('pole', 'poste', 44, 16, 1, 1, {
+    line: 'treino', kind: 'trafo', poleCode: 'VL-03', structureCode: 'ET',
+    voltage: 'MT 13,8 kV → 220/127 V', circuit: 'Alimentador Base', poleSpec: 'DT 11m / 600 daN',
+    notes: 'Estação transformadora didática da Vila Energia.',
+  });
   // Entrada
   b.addObject('spawn', 'default', 5, 19);
   b.addObject('spawn', 'leste', 52, 19);
@@ -81,14 +101,52 @@ function buildRede(): TiledMap {
   b.scatterGround(TILE.GRASS_DARK, 300).scatterGround(TILE.FLOWERS, 40);
   b.borderTrees([{ side: 'w', from: 18, to: 21 }, { side: 'e', from: 18, to: 21 }]);
   b.roadH(19, 0, 55);
-  // Linha tronco (poste a cada 6 tiles)
-  for (let x = 4; x <= 52; x += 6) { b.reserve(x, 15, 1, 2); b.addObject('pole', 'poste', x, 16, 1, 1, { line: 'tronco', kind: x === 28 ? 'trafo' : 'normal' }); }
+  // Linha tronco variando estruturas reais da NBR 15688 / Equatorial (N1, N2, N3, N4, B1, M1, CE1, ET)
+  const trunkConfigs: { x: number; code: string; kind: 'normal' | 'trafo'; line: string; voltage: string; defect?: string; notes?: string }[] = [
+    { x: 4, code: 'N3', kind: 'normal', line: 'tronco', voltage: 'MT 13,8 kV', notes: 'Chegada terminal com dupla cruzeta e 3 cadeias de ancoragem.' },
+    { x: 10, code: 'N1', kind: 'normal', line: 'tronco', voltage: 'MT 13,8 kV', defect: 'isolador_trincado', notes: 'Tangente convencional simétrica com 3 isoladores de pino.' },
+    { x: 16, code: 'B1', kind: 'normal', line: 'tronco', voltage: 'MT 13,8 kV', notes: 'Beco: cruzeta totalmente deslocada para afastar fases das residências.' },
+    { x: 22, code: 'M1', kind: 'normal', line: 'tronco', voltage: 'MT 13,8 kV', notes: 'Meio-Beco: deslocamento parcial intermediário entre N1 e B1.' },
+    { x: 28, code: 'ET', kind: 'trafo', line: 'tronco', voltage: 'MT 13,8 kV → 220/127 V', defect: 'elo_fusivel_rompido', notes: 'Estação transformadora com chaves fusíveis Base C e para-raios.' },
+    { x: 34, code: 'N2', kind: 'normal', line: 'tronco', voltage: 'MT 13,8 kV', notes: 'Dupla cruzeta de passagem com 6 isoladores de pino (ângulo leve).' },
+    { x: 40, code: 'N4', kind: 'normal', line: 'tronco', voltage: 'MT 13,8 kV', defect: 'conector_ponto_quente', notes: 'Ancoragem dupla com 6 cadeias opostas e jumpers inferiores.' },
+    { x: 46, code: 'CE1', kind: 'normal', line: 'tronco', voltage: 'MT Compacta 13,8 kV', defect: 'espacador_deslocado', notes: 'Rede aérea compacta protegida com cabo mensageiro e espaçadores.' },
+    { x: 52, code: 'CE3', kind: 'normal', line: 'tronco', voltage: 'MT Compacta 13,8 kV', notes: 'Fim de linha compacto antes da saída para Subestação.' },
+  ];
+  trunkConfigs.forEach((cfg, idx) => {
+    b.reserve(cfg.x, 15, 1, 2);
+    b.addObject('pole', 'poste', cfg.x, 16, 1, 1, {
+      line: cfg.line,
+      kind: cfg.kind,
+      poleCode: `MT-${String(idx + 1).padStart(2, '0')}`,
+      structureCode: cfg.code,
+      voltage: cfg.voltage,
+      circuit: 'AL-01 Tronco Principal',
+      poleSpec: cfg.kind === 'trafo' || cfg.code.endsWith('3') || cfg.code.endsWith('4') ? 'DT 11m / 600 daN' : 'DT 11m / 300 daN',
+      ...(cfg.defect ? { defectId: cfg.defect } : {}),
+      ...(cfg.notes ? { notes: cfg.notes } : {}),
+    });
+  });
   // Estrutura demonstrativa inspecionável
   b.reserve(26, 11, 5, 6);
   b.addObject('structure', 'estrutura-demo-a', 27, 12, 3, 4, { label: 'Estrutura Demonstrativa A', structureId: 'estrutura-demo-a' });
   b.addObject('poi', 'estrutura_a', 24, 11, 9, 7, { label: 'Estrutura A' });
-  // Ramal para residências
-  for (let y = 24; y <= 34; y += 5) { b.reserve(20, y, 1, 1); b.addObject('pole', 'poste', 20, y, 1, 1, { line: 'ramal', kind: 'normal' }); }
+  // Ramal para residências (Baixa Tensão Multiplexada SI1 / SI3)
+  [24, 29, 34].forEach((y, i) => {
+    const code = y === 34 ? 'SI3' : 'SI1';
+    b.reserve(20, y, 1, 1);
+    b.addObject('pole', 'poste', 20, y, 1, 1, {
+      line: 'ramal',
+      kind: 'normal',
+      poleCode: `BT-0${i + 1}`,
+      structureCode: code,
+      voltage: 'BT 220/127 V',
+      circuit: 'Circuito BT-02 Residencial',
+      poleSpec: 'DT 9m / 150 daN',
+      ...(y === 34 ? { defectId: 'neutro_bt_terminal' } : {}),
+      notes: code === 'SI3' ? 'Fim de linha secundária multiplexada com aterramento do neutro.' : 'Passagem BT multiplexada em pinça no neutro mensageiro.',
+    });
+  });
   b.path([[21, 22], [21, 36]], TILE.SIDEWALK, 1);
   const houses: [number, number, string][] = [[24, 24, '#9c4a3a'], [31, 24, '#3a6e9c'], [38, 24, '#6e8f3a'], [24, 31, '#9c7a3a'], [31, 31, '#7a3a9c'], [38, 31, '#3a9c8a']];
   houses.forEach(([x, y, roof], i) => {
@@ -126,15 +184,27 @@ function buildCampo(): TiledMap {
   b.addObject('vehicle', 'caminhonete_4x4', 40, 11, 2, 3, { vehicleId: 'caminhonete_4x4' });
   b.addObject('vehicle', 'moto_apoio', 46, 11, 2, 2, { vehicleId: 'moto_apoio' });
   b.addObject('interact', 'veh_lv', 34, 9, 2, 1, { label: 'Caminhão de Linha Viva', sprite: 'none', action: 'veiculo_info', info: 'Caminhão de Linha Viva (ilustrativo). Equipamentos específicos de trabalho em rede energizada só são utilizados por equipes qualificadas e autorizadas.' });
-  // Ocorrência simulada
+  // Ocorrência simulada (Ramal Monofásico Rural U1 / U3)
   b.reserve(6, 6, 10, 8);
-  b.addObject('pole', 'poste', 7, 8, 1, 1, { line: 'ocorrencia', kind: 'normal' });
-  b.addObject('pole', 'poste', 14, 8, 1, 1, { line: 'ocorrencia', kind: 'normal' });
+  b.addObject('pole', 'poste', 7, 8, 1, 1, {
+    line: 'ocorrencia', kind: 'normal', poleCode: 'RM-01', structureCode: 'U1',
+    voltage: 'MT 13,8 kV (Mono Topo)', circuit: 'RM-01 Rural Oeste', poleSpec: 'DT 10m / 300 daN',
+    defectId: 'alca_frouxa_rural', notes: 'Ramal monofásico sem cruzeta com pino de topo.',
+  });
+  b.addObject('pole', 'poste', 14, 8, 1, 1, {
+    line: 'ocorrencia', kind: 'normal', poleCode: 'RM-02', structureCode: 'U3',
+    voltage: 'MT 13,8 kV (Mono Terminal)', circuit: 'RM-01 Rural Oeste', poleSpec: 'DT 10m / 300 daN',
+    notes: 'Terminal monofásico no topo com cadeia polimérica.',
+  });
   b.addObject('decor', 'cabo_caido', 9, 10, 4, 2, { sprite: 'cabo_caido' });
   b.addObject('poi', 'ocorrencia', 5, 6, 11, 9, { label: 'Ocorrência após temporal' });
   // Estrutura 12 (fim da estrada leste)
   b.reserve(49, 13, 5, 5);
-  b.addObject('pole', 'poste', 51, 15, 1, 1, { line: 'e12', kind: 'trafo' });
+  b.addObject('pole', 'poste', 51, 15, 1, 1, {
+    line: 'e12', kind: 'trafo', poleCode: 'CP-12', structureCode: 'ET',
+    voltage: 'MT 13,8 kV → 380/220 V', circuit: 'AL-02 Rural Leste', poleSpec: 'DT 12m / 600 daN',
+    defectId: 'aterramento_rompido', notes: 'Posto transformador de campo (Estrutura 12) com aterramento a verificar.',
+  });
   b.addObject('poi', 'estrutura12', 47, 12, 7, 6, { label: 'Estrutura 12' });
   // Poste danificado
   b.reserve(13, 26, 3, 3);
@@ -204,7 +274,16 @@ function buildCidade(): TiledMap {
   b.addObject('interact', 'prancha_projeto', 21, 26, 2, 1, { label: 'Prancha do projeto PRJ-DEMO-003', sprite: 'prancha', action: 'projeto' });
   b.addObject('vehicle', 'trator_obra', 29, 25, 2, 3, { vehicleId: 'trator_obra' });
   for (const x of [24, 28, 32, 35]) b.addObject('decor', 'base_poste', x, x === 32 ? 31 : 29, 1, 1, { sprite: 'base_poste', label: 'Base de poste (obra)' });
-  for (const x of [24, 28]) b.addObject('pole', 'poste', x, 33, 1, 1, { line: 'nova', kind: 'normal' });
+  b.addObject('pole', 'poste', 24, 33, 1, 1, {
+    line: 'nova', kind: 'normal', poleCode: 'CD-01', structureCode: 'CE1',
+    voltage: 'MT Compacta 13,8 kV', circuit: 'AL-04 Expansão', poleSpec: 'DT 11m / 300 daN',
+    defectId: 'espacador_deslocado', notes: 'Nova rede compacta protegida em expansão urbana.',
+  });
+  b.addObject('pole', 'poste', 28, 33, 1, 1, {
+    line: 'nova', kind: 'normal', poleCode: 'CD-02', structureCode: 'ESTAI',
+    voltage: 'MT 13,8 kV + Estai', circuit: 'AL-04 Expansão', poleSpec: 'DT 11m / 600 daN',
+    notes: 'Ponto terminal estaiado equilibrando o fim do novo lance urbano.',
+  });
   b.addObject('decor', 'betoneira', 33, 33, 2, 2, { sprite: 'betoneira', solid: true });
   for (const [x, y] of [[20, 34], [36, 25], [36, 34]]) b.setObstacle(x, y, TILE.CRATE);
   b.addObject('poi', 'obra', 18, 22, 20, 15, { label: 'Obra da nova rede' });

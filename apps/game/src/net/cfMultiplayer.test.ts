@@ -176,8 +176,8 @@ describe('CfWebsocketSession integrado ao RoomEngine (Cloudflare DO)', () => {
     expect([...w1.remotes.values()].map((p) => p.nickname)).toEqual(['Bel']);
     expect([...w2.remotes.values()].map((p) => p.nickname)).toEqual(['Thiago']);
 
-    // Movimento sincronizado
-    s1.sendMove(333, 444, 'right', true);
+    // Movimento sincronizado (incluindo estado de veículo)
+    s1.sendMove(333, 444, 'right', true, { id: 'linha_viva', angle: 0.5, role: 'driver', seat: 0 });
     await flush();
     expect([...w2.remotes.values()][0]).toMatchObject({ nickname: 'Thiago', x: 333, y: 444 });
 

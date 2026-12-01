@@ -7,4 +7,5 @@ export * from './items';
 export * from './character';
 export * from './progression';
 export * from './economy';
+export * from './poles';
 export * from './worldTargets';

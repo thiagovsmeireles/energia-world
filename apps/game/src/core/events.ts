@@ -6,7 +6,7 @@ import type { Direction, RegionId } from '@energia/shared';
  * Nenhum evento carrega XP/resultado: o servidor (API) é a única fonte de progresso.
  */
 
-export type InteractionKind = 'npc' | 'object' | 'structure' | 'vehicle' | 'building';
+export type InteractionKind = 'npc' | 'object' | 'structure' | 'vehicle' | 'building' | 'pole';
 
 export interface InteractionTargetInfo {
   kind: InteractionKind;
@@ -25,17 +25,39 @@ export interface GameEvents {
   'region:changed': { region: RegionId; from: RegionId | null; spawn: string };
   'interior:enter': { buildingId: string; label: string; kind: string; region: RegionId };
   'interior:exit': { buildingId: string; label: string; region: RegionId };
-  'player:moved': { x: number; y: number; dir: Direction; moving: boolean; region: RegionId };
+  'player:moved': {
+    x: number;
+    y: number;
+    dir: Direction;
+    moving: boolean;
+    region: RegionId;
+    vehicle?: { id: string; angle: number; role: 'driver' | 'passenger'; seat: number; driverId?: string } | null;
+  };
   /** E sobre um NPC. `npcId` é o id de @energia/game-core (NPCS). */
   'interact:npc': { npcId: string; name: string; role: string };
   /** E sobre um objeto interativo ou porta de prédio (`kind`). `action` vem do mapa Tiled. */
   'interact:object': { name: string; action: string; label: string; kind: 'object' | 'building'; props: PropMap };
   /** E sobre uma estrutura inspecionável (abre o visualizador técnico na etapa 2). */
   'inspect:structure': { structureId: string; label: string };
+  /** E sobre qualquer poste da rede (ficha técnica + manutenção jogável). */
+  'inspect:pole': {
+    poleId: string;
+    poleCode: string;
+    structureCode: string;
+    region: RegionId;
+    voltage: string;
+    circuit: string;
+    poleSpec: string;
+    defectId?: string;
+    notes?: string;
+    label: string;
+  };
+  'pole:repaired': { poleId: string; poleCode: string; defectId: string };
   'poi:enter': { name: string; label: string; region: RegionId };
   'poi:exit': { name: string; label: string; region: RegionId };
   'vehicle:enter': { vehicleId: string };
   'vehicle:exit': { vehicleId: string };
+  'vehicle:passengers': { vehicleId: string; names: string[]; max: number };
   'portal:use': { from: RegionId; to: RegionId; spawn: string };
   /** Alvo de interação atual (null = nenhum): útil para dicas de teclas na interface. */
   'target:changed': { target: InteractionTargetInfo | null };

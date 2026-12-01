@@ -22,6 +22,7 @@ import { openClinicBelModal } from './panels/clinic';
 import { openHelp } from './panels/help';
 import { openLibrary } from './panels/library';
 import { openMissionsPanel } from './panels/missions';
+import { openPoleMaintenanceModal } from './panels/poleMaintenance';
 import { openProfile } from './panels/profile';
 import { openShop } from './panels/shop';
 import { openSnacksModal } from './panels/snacks';
@@ -361,7 +362,7 @@ export function mountGameShell() {
 
   gameEvents.on('player:moved', (p) => {
     if (lastScene !== 'world') return;
-    multiplayer.sendMove(p.x, p.y, p.dir, p.moving);
+    multiplayer.sendMove(p.x, p.y, p.dir, p.moving, p.vehicle ?? null);
   });
 
   gameEvents.on('target:changed', ({ target }) => {
@@ -370,6 +371,11 @@ export function mountGameShell() {
 
   gameEvents.on('inspect:structure', ({ structureId, label }) => {
     openStructure(structureId, label);
+  });
+
+  gameEvents.on('inspect:pole', (poleInfo) => {
+    missionRunner.tryWorldAction('inspect', [poleInfo.poleCode, poleInfo.structureCode, poleInfo.label]);
+    openPanel(() => openPoleMaintenanceModal(root(), poleInfo));
   });
 
   gameEvents.on('interact:npc', ({ npcId, name }) => {

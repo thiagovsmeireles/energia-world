@@ -509,6 +509,37 @@ html.ew-touch .ew-touch-only{display:flex!important}
   background:#fff7e4;border:2px solid #8f4f22;border-radius:5px;padding:7px;
 }
 
+/* Painel de Inspeção & Manutenção nos Postes */
+.ew-pole-stage{display:flex;flex-direction:column;gap:11px;padding-top:10px}
+.ew-pole-status-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ew-pole-mat-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ew-pole-mat-pill{
+  display:flex;align-items:center;gap:8px;background:#fff7e4;border:1px solid #b6884c;border-radius:4px;padding:6px 8px;
+}
+.ew-pole-mat-pill strong{display:block;font-size:12px;color:#2b180a}
+.ew-pole-mat-pill span{display:block;font-size:10px;color:var(--ew-muted)}
+.ew-pole-defect-banner{
+  background:#fde1dc;border:2px solid #b83331;border-left-width:6px;border-radius:5px;padding:10px 13px;
+}
+.ew-pole-defect-banner h4{font-size:14px;font-weight:900;color:#631210;margin-bottom:3px}
+.ew-pole-defect-banner p{font-size:12px;color:#4f1614;line-height:1.45}
+.ew-pole-step{
+  display:flex;flex-direction:column;gap:8px;background:#fff7e4;border:2px solid #b6884c;border-radius:5px;padding:10px 12px;
+}
+.ew-pole-step--done{border-color:#268f52;background:#eefaf2}
+.ew-pole-step-head{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:#2b180a}
+.ew-pole-material-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.ew-pole-pick-btn{
+  display:flex;align-items:center;gap:9px;text-align:left;background:#fffdf6;border:2px solid #8f4f22;
+  border-radius:5px;padding:8px;cursor:pointer;color:#2b180a;
+}
+.ew-pole-pick-btn:hover:not(:disabled){border-color:#2b180a;background:#ffeaa7}
+.ew-pole-pick-btn[aria-pressed="true"]{border-color:#268f52;background:#dcf5e4}
+.ew-pole-pick-btn:disabled{opacity:.65;cursor:default}
+.ew-pole-pick-btn strong{display:block;font-size:12px;font-weight:900}
+.ew-pole-pick-btn span{display:block;font-size:10px;color:var(--ew-muted)}
+.ew-pole-finish-row{display:flex;justify-content:flex-end;padding-top:4px}
+
 /* Consultório Dra. Bel & Mochila de Alimentação */
 .ew-clinic-hero{
   display:grid;grid-template-columns:112px 1fr;gap:14px;align-items:center;

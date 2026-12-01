@@ -4546,6 +4546,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-01"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "N3"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 600 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Chegada terminal com dupla cruzeta e 3 cadeias de ancoragem."
             }
           ]
         },
@@ -4567,6 +4597,41 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-02"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "N1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 300 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "isolador_trincado"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Tangente convencional simétrica com 3 isoladores de pino."
             }
           ]
         },
@@ -4588,6 +4653,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-03"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "B1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 300 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Beco: cruzeta totalmente deslocada para afastar fases das residências."
             }
           ]
         },
@@ -4609,6 +4704,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-04"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "M1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 300 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Meio-Beco: deslocamento parcial intermediário entre N1 e B1."
             }
           ]
         },
@@ -4630,6 +4755,41 @@
               "name": "kind",
               "type": "string",
               "value": "trafo"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-05"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "ET"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV → 220/127 V"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 600 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "elo_fusivel_rompido"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Estação transformadora com chaves fusíveis Base C e para-raios."
             }
           ]
         },
@@ -4651,6 +4811,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-06"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "N2"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 300 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Dupla cruzeta de passagem com 6 isoladores de pino (ângulo leve)."
             }
           ]
         },
@@ -4672,6 +4862,41 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-07"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "N4"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 600 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "conector_ponto_quente"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Ancoragem dupla com 6 cadeias opostas e jumpers inferiores."
             }
           ]
         },
@@ -4693,6 +4918,41 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-08"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "CE1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT Compacta 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 300 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "espacador_deslocado"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Rede aérea compacta protegida com cabo mensageiro e espaçadores."
             }
           ]
         },
@@ -4714,6 +4974,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "MT-09"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "CE3"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT Compacta 13,8 kV"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "AL-01 Tronco Principal"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 600 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Fim de linha compacto antes da saída para Subestação."
             }
           ]
         },
@@ -4772,6 +5062,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "BT-01"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "SI1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "BT 220/127 V"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "Circuito BT-02 Residencial"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 9m / 150 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Passagem BT multiplexada em pinça no neutro mensageiro."
             }
           ]
         },
@@ -4793,6 +5113,36 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "BT-02"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "SI1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "BT 220/127 V"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "Circuito BT-02 Residencial"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 9m / 150 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Passagem BT multiplexada em pinça no neutro mensageiro."
             }
           ]
         },
@@ -4814,6 +5164,41 @@
               "name": "kind",
               "type": "string",
               "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "BT-03"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "SI3"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "BT 220/127 V"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "Circuito BT-02 Residencial"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 9m / 150 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "neutro_bt_terminal"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Fim de linha secundária multiplexada com aterramento do neutro."
             }
           ]
         },

@@ -10,7 +10,7 @@
   "tilewidth": 32,
   "tileheight": 32,
   "nextlayerid": 4,
-  "nextobjectid": 39,
+  "nextobjectid": 42,
   "layers": [
     {
       "id": 1,
@@ -1498,14 +1498,14 @@
         9,
         9,
         9,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        5,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
         3,
         3,
         5,
@@ -1554,14 +1554,14 @@
         9,
         9,
         9,
-        1,
-        1,
-        2,
-        1,
-        1,
-        2,
-        1,
-        5,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
         11,
         3,
         5,
@@ -1610,14 +1610,14 @@
         9,
         9,
         9,
-        1,
-        1,
-        1,
-        1,
-        1,
-        2,
-        1,
-        5,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
         3,
         3,
         5,
@@ -1844,7 +1844,7 @@
         5,
         3,
         3,
-        5,
+        9,
         9,
         9,
         9,
@@ -1900,7 +1900,7 @@
         5,
         11,
         3,
-        5,
+        9,
         9,
         9,
         9,
@@ -1956,7 +1956,7 @@
         5,
         3,
         3,
-        5,
+        9,
         9,
         9,
         9,
@@ -3751,7 +3751,7 @@
         0,
         0,
         0,
-        21,
+        0,
         0,
         0,
         0,
@@ -5074,6 +5074,169 @@
         },
         {
           "id": 25,
+          "name": "poste",
+          "type": "pole",
+          "x": 512,
+          "y": 512,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "line",
+              "type": "string",
+              "value": "treino"
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "VL-01"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "N1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV (Treino)"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "Treino Vila"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 300 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "isolador_trincado"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Poste didático em frente ao Centro/Praça para praticar inspeção e manutenção."
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "name": "poste",
+          "type": "pole",
+          "x": 1120,
+          "y": 512,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "line",
+              "type": "string",
+              "value": "treino"
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "normal"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "VL-02"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "U1"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV (Mono Topo)"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "Treino Rural U1"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 300 daN"
+            },
+            {
+              "name": "defectId",
+              "type": "string",
+              "value": "alca_frouxa_rural"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Estrutura monofásica sem cruzeta (pino direto no topo)."
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "name": "poste",
+          "type": "pole",
+          "x": 1408,
+          "y": 512,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "line",
+              "type": "string",
+              "value": "treino"
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "trafo"
+            },
+            {
+              "name": "poleCode",
+              "type": "string",
+              "value": "VL-03"
+            },
+            {
+              "name": "structureCode",
+              "type": "string",
+              "value": "ET"
+            },
+            {
+              "name": "voltage",
+              "type": "string",
+              "value": "MT 13,8 kV → 220/127 V"
+            },
+            {
+              "name": "circuit",
+              "type": "string",
+              "value": "Alimentador Base"
+            },
+            {
+              "name": "poleSpec",
+              "type": "string",
+              "value": "DT 11m / 600 daN"
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "value": "Estação transformadora didática da Vila Energia."
+            }
+          ]
+        },
+        {
+          "id": 28,
           "name": "default",
           "type": "spawn",
           "x": 160,
@@ -5083,7 +5246,7 @@
           "properties": []
         },
         {
-          "id": 26,
+          "id": 29,
           "name": "leste",
           "type": "spawn",
           "x": 1664,
@@ -5093,7 +5256,7 @@
           "properties": []
         },
         {
-          "id": 27,
+          "id": 30,
           "name": "sul",
           "type": "spawn",
           "x": 864,
@@ -5103,7 +5266,7 @@
           "properties": []
         },
         {
-          "id": 28,
+          "id": 31,
           "name": "placa_entrada",
           "type": "decor",
           "x": 96,
@@ -5124,7 +5287,7 @@
           ]
         },
         {
-          "id": 29,
+          "id": 32,
           "name": "entrada",
           "type": "poi",
           "x": 64,
@@ -5140,7 +5303,7 @@
           ]
         },
         {
-          "id": 30,
+          "id": 33,
           "name": "rede",
           "type": "portal",
           "x": 1760,
@@ -5166,7 +5329,7 @@
           ]
         },
         {
-          "id": 31,
+          "id": 34,
           "name": "campo",
           "type": "portal",
           "x": 832,
@@ -5192,7 +5355,7 @@
           ]
         },
         {
-          "id": 32,
+          "id": 35,
           "name": "poste_iluminacao",
           "type": "lamp",
           "x": 192,
@@ -5202,7 +5365,7 @@
           "properties": []
         },
         {
-          "id": 33,
+          "id": 36,
           "name": "poste_iluminacao",
           "type": "lamp",
           "x": 448,
@@ -5212,7 +5375,7 @@
           "properties": []
         },
         {
-          "id": 34,
+          "id": 37,
           "name": "poste_iluminacao",
           "type": "lamp",
           "x": 704,
@@ -5222,7 +5385,7 @@
           "properties": []
         },
         {
-          "id": 35,
+          "id": 38,
           "name": "poste_iluminacao",
           "type": "lamp",
           "x": 960,
@@ -5232,7 +5395,7 @@
           "properties": []
         },
         {
-          "id": 36,
+          "id": 39,
           "name": "poste_iluminacao",
           "type": "lamp",
           "x": 1216,
@@ -5242,7 +5405,7 @@
           "properties": []
         },
         {
-          "id": 37,
+          "id": 40,
           "name": "poste_iluminacao",
           "type": "lamp",
           "x": 1472,
@@ -5252,7 +5415,7 @@
           "properties": []
         },
         {
-          "id": 38,
+          "id": 41,
           "name": "poste_iluminacao",
           "type": "lamp",
           "x": 1728,

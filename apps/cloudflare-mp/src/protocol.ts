@@ -8,6 +8,14 @@ export const DEFAULT_CF_ROOM = 'vila-publica';
 export const MAX_HISTORY = 40;
 export const MAX_CHAT_LEN = 240;
 
+export interface RemoteVehicleSnapshot {
+  id: string;
+  angle: number;
+  role: 'driver' | 'passenger';
+  seat: number;
+  driverId?: string;
+}
+
 export interface RemotePlayerSnapshot {
   id: string;
   nickname: string;
@@ -17,6 +25,7 @@ export interface RemotePlayerSnapshot {
   y: number;
   dir: CfDirection;
   moving: boolean;
+  vehicle?: RemoteVehicleSnapshot | null;
 }
 
 export interface ChatMessageSnapshot {
@@ -38,6 +47,7 @@ export type ClientPacket =
       x: number;
       y: number;
       dir: CfDirection;
+      vehicle?: RemoteVehicleSnapshot | null;
     }
   | {
       t: 'move';
@@ -46,6 +56,7 @@ export type ClientPacket =
       y: number;
       dir: CfDirection;
       moving: boolean;
+      vehicle?: RemoteVehicleSnapshot | null;
     }
   | {
       t: 'region';
@@ -53,6 +64,7 @@ export type ClientPacket =
       x: number;
       y: number;
       dir: CfDirection;
+      vehicle?: RemoteVehicleSnapshot | null;
     }
   | {
       t: 'appearance';
@@ -95,6 +107,7 @@ export type ServerPacket =
       y: number;
       dir: CfDirection;
       moving: boolean;
+      vehicle?: RemoteVehicleSnapshot | null;
     }
   | {
       t: 'profile';

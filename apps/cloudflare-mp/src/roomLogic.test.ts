@@ -131,4 +131,65 @@ describe('Cloudflare Durable Objects RoomEngine', () => {
     }
     expect(s1.sent.some((p) => p.t === 'system' && p.kind === 'aviso')).toBe(true);
   });
+
+  it('sincroniza motorista e 2 passageiros de caminhão via WebSocket', () => {
+    const sockets: FakeSocket[] = [];
+    const history = createMemoryHistory();
+    let seq = 0;
+    const engine = new RoomEngine('equipe-01', () => sockets, history, () => 1_700_000_000_000, () => `v-${++seq}`);
+
+    const drv = new FakeSocket();
+    const p1 = new FakeSocket();
+    const p2 = new FakeSocket();
+    sockets.push(drv, p1, p2);
+    engine.onConnect(drv);
+    engine.onConnect(p1);
+    engine.onConnect(p2);
+
+    engine.onMessage(drv, JSON.stringify({ t: 'hello', nickname: 'Motorista', appearanceJson: '{}', region: 'vila', x: 100, y: 200, dir: 'right' }));
+    engine.onMessage(p1, JSON.stringify({ t: 'hello', nickname: 'Passageiro1', appearanceJson: '{}', region: 'vila', x: 110, y: 200, dir: 'down' }));
+    engine.onMessage(p2, JSON.stringify({ t: 'hello', nickname: 'Passageiro2', appearanceJson: '{}', region: 'vila', x: 120, y: 200, dir: 'down' }));
+
+    engine.onMessage(
+      drv,
+      JSON.stringify({
+        t: 'move',
+        region: 'vila',
+        x: 300,
+        y: 250,
+        dir: 'right',
+        moving: true,
+        vehicle: { id: 'cesto', angle: 0, role: 'driver', seat: 0 },
+      }),
+    );
+    engine.onMessage(
+      p1,
+      JSON.stringify({
+        t: 'move',
+        region: 'vila',
+        x: 300,
+        y: 250,
+        dir: 'right',
+        moving: false,
+        vehicle: { id: 'cesto', angle: 0, role: 'passenger', seat: 1, driverId: 'v-1' },
+      }),
+    );
+    engine.onMessage(
+      p2,
+      JSON.stringify({
+        t: 'move',
+        region: 'vila',
+        x: 300,
+        y: 250,
+        dir: 'right',
+        moving: false,
+        vehicle: { id: 'cesto', angle: 0, role: 'passenger', seat: 2, driverId: 'v-1' },
+      }),
+    );
+
+    const driverMoveInP1 = p1.sent.find((m) => m.t === 'move' && m.id === 'v-1');
+    const pass2InDrv = drv.sent.find((m) => m.t === 'move' && m.id === 'v-3');
+    expect(driverMoveInP1?.t === 'move' && driverMoveInP1.vehicle).toMatchObject({ id: 'cesto', role: 'driver', seat: 0 });
+    expect(pass2InDrv?.t === 'move' && pass2InDrv.vehicle).toMatchObject({ id: 'cesto', role: 'passenger', seat: 2, driverId: 'v-1' });
+  });
 });

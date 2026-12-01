@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import { NPCS, TILE_SIZE, buildAllMaps, type MapObject } from '@energia/game-core';
+import { NPCS, TILE_SIZE, buildAllMaps, resolvePoleMeta, type MapObject, type PoleMeta } from '@energia/game-core';
 import type { CharacterAppearance, Direction, RegionId } from '@energia/shared';
 import { audio } from '../audio/AudioService';
 import { buildCollision, footRect, type CollisionMap } from '../core/collision';
 import { gameEvents, type InteractionTargetInfo } from '../core/events';
 import { gameApi, type NpcSnapshot, type PlayerSnapshot, type WorldController } from '../core/gameApi';
 import { directionToward } from '../core/input';
-import { buildingDoorCandidate, resolveTarget, pointInRect, type Candidate } from '../core/interaction';
+import { buildingDoorCandidate, findTriggeredPortal, pointInRect, resolveTarget, type Candidate } from '../core/interaction';
+import { isPoleInspected, isPoleRepaired } from '../core/poleMaintenance';
 import { findSpawn, parseRegion, propsOf, type RegionData } from '../core/region';
 import { session } from '../core/session';
 import { sanitizeAppearance } from '@energia/game-core';
@@ -19,17 +20,28 @@ import { Minimap, showRegionBanner } from '../world/Minimap';
 import { NpcActor, type NpcMarker } from '../world/NpcActor';
 import { Bubble, NameTag, PromptView } from '../world/Overlays';
 import { Player, readKeys, type PlayerKeys } from '../world/Player';
-import { RemotePlayers } from '../world/RemotePlayers';
+import { RemotePlayers, type RemoteVehicleState } from '../world/RemotePlayers';
 import { TouchControls } from '../ui/shell/touchControls';
 import { createRegionView, type RegionView } from '../world/RegionView';
 import { Rain } from '../world/Weather';
-import { VehicleSystem } from '../world/VehicleSystem';
+import { VehicleSystem, type CarryVehicleState } from '../world/VehicleSystem';
+import { DEPTH } from '../world/depths';
 
 export interface WorldInit {
   region?: RegionId;
   spawn?: string;
   from?: RegionId | null;
   returnPos?: { x: number; y: number; dir?: Direction };
+  carryVehicle?: CarryVehicleState | null;
+}
+
+interface PoleEntry {
+  meta: PoleMeta;
+  x: number;
+  y: number;
+  badge?: Phaser.GameObjects.Container;
+  badgeBg?: Phaser.GameObjects.Rectangle;
+  badgeTxt?: Phaser.GameObjects.Text;
 }
 
 /** Região a partir do mapa Tiled (substituído por assets/maps/<regiao>.json quando existir). */
@@ -61,13 +73,14 @@ export class WorldScene extends Phaser.Scene {
   private touchControls: TouchControls | null = null;
   private solids!: Phaser.Physics.Arcade.StaticGroup;
   private staticCandidates: Candidate[] = [];
+  private poleEntries: PoleEntry[] = [];
   private locks = new Set<string>();
   private currentTarget: Candidate | null = null;
   private poiInside = new Set<string>();
   private transitioning = false;
   private initData: WorldInit = {};
   private stepTimer = 0;
-  private lastEmit = { x: -1, y: -1, moving: false, t: 0 };
+  private lastEmit = { x: -1, y: -1, moving: false, vKey: '', t: 0 };
   private minimapTimer = 0;
   private arrivedAt = 0;
   private unsubscribe: (() => void)[] = [];
@@ -95,6 +108,7 @@ export class WorldScene extends Phaser.Scene {
     this.transitioning = false;
     this.currentTarget = null;
     this.staticCandidates = [];
+    this.poleEntries = [];
   }
 
   create() {
@@ -138,16 +152,22 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.remotePlayers = new RemotePlayers(this);
-    this.vehicles = new VehicleSystem(this, this.region, this.collision, this.solids);
-    this.vehicles.attachPlayer(this.player, [...npcSprites]);
+    this.vehicles = new VehicleSystem(this, this.region, this.collision, this.solids, () => this.onPassengerAction());
+    this.vehicles.attachPlayer(this.player, [...this.npcs]);
+    if (this.initData.carryVehicle) {
+      this.vehicles.spawnAndEnterCarried(this.initData.carryVehicle, startPos, spawnName);
+    }
     this.buildStaticCandidates();
 
     // câmera
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.region.widthPx, this.region.heightPx);
     cam.setZoom(zoomFor(this.scale.height));
-    cam.centerOn(startPos.x, startPos.y);
-    cam.startFollow(this.player.sprite, true, 0.12, 0.12);
+    const camFocus = this.vehicles.focus() ?? startPos;
+    cam.centerOn(camFocus.x, camFocus.y);
+    if (!this.vehicles.isDriving()) {
+      cam.startFollow(this.player.sprite, true, 0.12, 0.12);
+    }
     cam.setDeadzone(24, 16);
     cam.setBackgroundColor(0x0a141c);
     cam.roundPixels = true;
@@ -156,6 +176,7 @@ export class WorldScene extends Phaser.Scene {
     this.keys = this.makeKeys();
     this.input.keyboard!.on('keydown-E', this.onInteractKeyDown);
     this.input.keyboard!.on('keydown-H', this.onHornKeyDown);
+    this.input.keyboard!.on('keydown-G', this.onPassengerKeyDown);
     this.game.canvas.tabIndex = 0;
     this.game.canvas.setAttribute('aria-label', 'Mundo do jogo ENERGIA WORLD');
     this.input.on('pointerdown', () => this.game.canvas.focus());
@@ -172,7 +193,7 @@ export class WorldScene extends Phaser.Scene {
     this.touchControls = new TouchControls(root, () => this.performInteraction());
     this.minimap = new Minimap(root);
     this.minimap.setRegion(this.region, meta);
-    if (!this.initData.returnPos) showRegionBanner(root, meta.name, meta.subtitle);
+    if (!this.initData.returnPos && !this.initData.carryVehicle) showRegionBanner(root, meta.name, meta.subtitle);
 
     this.scale.on('resize', this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
@@ -190,10 +211,16 @@ export class WorldScene extends Phaser.Scene {
           this.say('player', 'Ai! Impacto forte no trânsito!', 2600);
         }
       }),
+      gameEvents.on('pole:repaired', ({ poleId, poleCode }) => {
+        this.refreshPoleVisuals();
+        this.buildStaticCandidates();
+        this.say('player', `Poste ${poleCode} normalizado!`, 2600);
+        void poleId;
+      }),
       gameEvents.on('vitals:fainted', () => {
         if (this.transitioning) return;
         vitals.reviveAtClinic();
-        if (this.vehicles.isDriving()) this.vehicles.exit(true);
+        if (this.vehicles.isInAnyVehicle()) this.vehicles.exit(true);
         this.say('player', 'Exaustão! Indo para o Consultório Médico...', 2400);
         this.enterBuilding('consultorio', 'Consultório Médico', 20 * TILE_SIZE, 9 * TILE_SIZE);
       }),
@@ -238,26 +265,128 @@ export class WorldScene extends Phaser.Scene {
     this.input.keyboard?.removeAllKeys(true);
     this.input.keyboard?.off('keydown-E', this.onInteractKeyDown);
     this.input.keyboard?.off('keydown-H', this.onHornKeyDown);
+    this.input.keyboard?.off('keydown-G', this.onPassengerKeyDown);
   }
 
-  // ── interação ────────────────────────────────────────────────
+  // ── interação e postes ───────────────────────────────────────
   private buildStaticCandidates() {
     const list: Candidate[] = [];
     for (const o of this.region.byType.interact) {
       const p = propsOf(o);
-      list.push({ kind: 'object', id: o.name, label: String(p.label ?? o.name), verb: p.info ? 'Ler' : 'Usar', x: o.x + o.width / 2, y: o.y + o.height / 2, rect: { x: o.x, y: o.y, w: o.width, h: o.height }, radius: 26 });
+      list.push({
+        kind: 'object',
+        id: o.name,
+        label: String(p.label ?? o.name),
+        verb: p.info ? 'Ler' : 'Usar',
+        x: o.x + o.width / 2,
+        y: o.y + o.height / 2,
+        rect: { x: o.x, y: o.y, w: o.width, h: o.height },
+        radius: 26,
+      });
     }
     for (const s of this.region.byType.structure) {
       const p = propsOf(s);
-      list.push({ kind: 'structure', id: String(p.structureId ?? s.name), label: String(p.label ?? s.name), verb: 'Inspecionar', x: s.x + s.width / 2, y: s.y + s.height - 10, rect: { x: s.x + s.width / 2 - 24, y: s.y + s.height - 24, w: 48, h: 24 }, radius: 40 });
+      list.push({
+        kind: 'structure',
+        id: String(p.structureId ?? s.name),
+        label: String(p.label ?? s.name),
+        verb: 'Inspecionar',
+        x: s.x + s.width / 2,
+        y: s.y + s.height - 10,
+        rect: { x: s.x + s.width / 2 - 24, y: s.y + s.height - 24, w: 48, h: 24 },
+        radius: 40,
+      });
     }
+
+    // Cria emblemas visuais na primeira montagem e lista TODOS os postes como interativos
+    const firstBuild = this.poleEntries.length === 0;
+    if (firstBuild) {
+      this.region.byType.pole.forEach((poleObj, idx) => {
+        const meta = resolvePoleMeta(this.region.id, idx, propsOf(poleObj));
+        const px = poleObj.x + poleObj.width / 2;
+        const py = poleObj.y + poleObj.height - 4;
+        const badgeBg = this.add.rectangle(0, 0, 44, 14, 0x0b2236, 0.92).setStrokeStyle(1, 0xf2b705, 1);
+        const badgeTxt = this.add
+          .text(0, 0, meta.poleCode, {
+            fontFamily: 'ui-monospace, Consolas, monospace',
+            fontSize: '9px',
+            fontStyle: 'bold',
+            color: '#ffe580',
+          })
+          .setOrigin(0.5, 0.5);
+        const badge = this.add.container(px, py - 116, [badgeBg, badgeTxt]).setDepth(DEPTH.nameTag - 5);
+        this.poleEntries.push({ meta, x: px, y: py, badge, badgeBg, badgeTxt });
+      });
+      this.refreshPoleVisuals();
+    }
+
+    for (const entry of this.poleEntries) {
+      const { meta } = entry;
+      const hasOpenDefect = Boolean(meta.defectId && !isPoleRepaired(meta.poleId));
+      const suffix = hasOpenDefect ? ' ⚠' : isPoleInspected(meta.poleId) ? ' ✓' : '';
+      list.push({
+        kind: 'pole',
+        id: meta.poleId,
+        label: `Poste ${meta.poleCode} (${meta.structureCode})${suffix}`,
+        verb: hasOpenDefect ? 'Manutenção em' : 'Inspecionar',
+        x: entry.x,
+        y: entry.y,
+        rect: { x: entry.x - 16, y: entry.y - 18, w: 32, h: 22 },
+        radius: 46,
+        priority: hasOpenDefect ? 0 : 3,
+      });
+    }
+
     for (const b of this.region.byType.building) list.push(buildingDoorCandidate(b));
     this.staticCandidates = list;
   }
 
+  private refreshPoleVisuals() {
+    for (const entry of this.poleEntries) {
+      const { meta, badgeBg, badgeTxt } = entry;
+      if (!badgeBg || !badgeTxt) continue;
+      const hasOpenDefect = Boolean(meta.defectId && !isPoleRepaired(meta.poleId));
+      const repaired = Boolean(meta.defectId && isPoleRepaired(meta.poleId));
+      if (hasOpenDefect) {
+        badgeBg.setFillStyle(0x7a1c14, 0.95).setStrokeStyle(1.4, 0xffd24d, 1);
+        badgeTxt.setText(`${meta.poleCode} ⚠`).setColor('#ffe580');
+      } else if (repaired) {
+        badgeBg.setFillStyle(0x134a2c, 0.92).setStrokeStyle(1, 0x5bd695, 1);
+        badgeTxt.setText(`${meta.poleCode} ✓`).setColor('#bff7d6');
+      } else {
+        badgeBg.setFillStyle(0x0b2236, 0.88).setStrokeStyle(1, 0x62a8e5, 0.9);
+        badgeTxt.setText(`${meta.poleCode} · ${meta.structureCode}`).setColor('#d8ecff');
+      }
+    }
+  }
+
   private candidates(): Candidate[] {
-    const dyn: Candidate[] = this.npcs.map((n) => ({ kind: 'npc', id: n.def.id, label: n.def.name, verb: 'Falar com', x: n.x, y: n.y, radius: 46, priority: -4 }));
-    return [...dyn, ...this.vehicles.candidates(), ...this.staticCandidates];
+    const dyn: Candidate[] = this.npcs.map((n) => ({
+      kind: 'npc',
+      id: n.def.id,
+      label: n.def.name,
+      verb: 'Falar com',
+      x: n.x,
+      y: n.y,
+      radius: 46,
+      priority: -4,
+    }));
+
+    const remoteRides: Candidate[] = this.remotePlayers
+      .rideableVehicles()
+      .filter((rv) => rv.occupiedSeats < rv.maxPassengers)
+      .map((rv) => ({
+        kind: 'vehicle',
+        id: `ride:${rv.driverId}`,
+        label: `${rv.vehicleName} de ${rv.driverName} (${rv.occupiedSeats}/${rv.maxPassengers})`,
+        verb: 'Carona em',
+        x: rv.x,
+        y: rv.y,
+        radius: 50,
+        priority: 1,
+      }));
+
+    return [...dyn, ...this.vehicles.candidates(), ...remoteRides, ...this.staticCandidates];
   }
 
   private propsFor(kind: string, id: string): { obj: MapObject | undefined; props: Record<string, string | number | boolean> } {
@@ -268,7 +397,7 @@ export class WorldScene extends Phaser.Scene {
 
   private interact(c: Candidate) {
     audio.play('interact');
-    gameApi.getWorld(); // mantém a referência ativa
+    gameApi.getWorld();
     switch (c.kind) {
       case 'npc': {
         const npc = this.npcs.find((n) => n.def.id === c.id);
@@ -284,9 +413,17 @@ export class WorldScene extends Phaser.Scene {
       case 'building': {
         const { props } = this.propsFor(c.kind, c.id);
         this.player.playOneShot('interact');
-        if (c.kind === 'object' && session.autoDialogue && typeof props.info === 'string') this.bubble.show(props.info, this.player.x, this.player.y - 60, 9000);
+        if (c.kind === 'object' && session.autoDialogue && typeof props.info === 'string') {
+          this.bubble.show(props.info, this.player.x, this.player.y - 60, 9000);
+        }
         const action = String(props.action || (c.id.startsWith('casa') ? 'casa' : c.id));
-        gameEvents.emit('interact:object', { name: c.id, action, label: c.label, kind: c.kind === 'building' ? 'building' : 'object', props: c.kind === 'building' ? { ...props, action } : props });
+        gameEvents.emit('interact:object', {
+          name: c.id,
+          action,
+          label: c.label,
+          kind: c.kind === 'building' ? 'building' : 'object',
+          props: c.kind === 'building' ? { ...props, action } : props,
+        });
         if (c.kind === 'building') this.enterBuilding(c.id, c.label, c.x, c.y);
         break;
       }
@@ -294,34 +431,102 @@ export class WorldScene extends Phaser.Scene {
         this.player.playOneShot('interact');
         gameEvents.emit('inspect:structure', { structureId: c.id, label: c.label });
         break;
-      case 'vehicle':
-        this.vehicles.enter(c.id);
+      case 'pole': {
+        const entry = this.poleEntries.find((p) => p.meta.poleId === c.id);
+        if (!entry) return;
+        this.player.playOneShot('interact');
+        gameEvents.emit('inspect:pole', {
+          poleId: entry.meta.poleId,
+          poleCode: entry.meta.poleCode,
+          structureCode: entry.meta.structureCode,
+          region: entry.meta.region,
+          voltage: entry.meta.voltage,
+          circuit: entry.meta.circuit,
+          poleSpec: entry.meta.poleSpec,
+          defectId: entry.meta.defectId,
+          notes: entry.meta.notes,
+          label: c.label,
+        });
         break;
+      }
+      case 'vehicle': {
+        if (c.id.startsWith('ride:')) {
+          const driverId = c.id.slice('ride:'.length);
+          const rv = this.remotePlayers.rideableVehicles().find((v) => v.driverId === driverId);
+          if (rv && rv.occupiedSeats < rv.maxPassengers) {
+            this.vehicles.enterRemoteRide(
+              {
+                driverId: rv.driverId,
+                driverName: rv.driverName,
+                vehicleId: rv.vehicleId,
+                vehicleName: rv.vehicleName,
+                seat: rv.occupiedSeats + 1,
+                maxPassengers: rv.maxPassengers,
+              },
+              rv.x,
+              rv.y,
+              rv.angle,
+            );
+          }
+        } else {
+          this.vehicles.enter(c.id);
+        }
+        break;
+      }
+    }
+  }
+
+  private onPassengerAction() {
+    if (!this.vehicles.isDriving()) return;
+    const res = this.vehicles.togglePassengers(this.npcs);
+    if (res.added) {
+      this.say('player', `${res.added} subiu no veículo (${res.total}/${res.max})!`, 2400);
+    } else if (res.removed > 0) {
+      this.say('player', `Equipe desembarcou (${res.removed}).`, 2200);
     }
   }
 
   // ── laço principal ───────────────────────────────────────────
   update(time: number, delta: number) {
-    const inVehicle = this.vehicles.isDriving();
+    const driving = this.vehicles.isDriving();
+    const riding = this.vehicles.isRidingRemote();
+    const inVehicle = driving || riding;
     const locked = this.locks.size > 0 || this.transitioning;
     const physical = readKeys(this.keys);
     const touch = this.touchControls?.read();
-    const keys = touch ? {
-      up: physical.up || touch.up,
-      down: physical.down || touch.down,
-      left: physical.left || touch.left,
-      right: physical.right || touch.right,
-      run: physical.run || touch.run,
-    } : physical;
+    const keys = touch
+      ? {
+        up: physical.up || touch.up,
+        down: physical.down || touch.down,
+        left: physical.left || touch.left,
+        right: physical.right || touch.right,
+        run: physical.run || touch.run,
+      }
+      : physical;
 
-    if (inVehicle) {
+    if (driving) {
+      const bodyRect = this.vehicles.activeBodyRect();
+      const posNow = this.vehicles.focus() ?? { x: this.player.x, y: this.player.y };
+      const nearPortal = findTriggeredPortal(posNow, bodyRect, this.region.byType.portal, true) !== null;
       this.vehicles.drive(keys, locked, delta, {
         handbrake: keys.run,
         wet: this.rain !== null,
+        nearPortal,
       });
+    } else if (riding) {
+      const driverId = this.vehicles.currentRideDriverId();
+      const drv = driverId ? this.remotePlayers.driverPosition(driverId) : null;
+      if (drv) {
+        this.vehicles.updateRemoteRide(drv.x, drv.y, drv.angle);
+        this.cameras.main.centerOn(drv.x, drv.y);
+      } else {
+        this.vehicles.exit(true);
+        this.say('player', 'Você desembarcou porque o motorista saiu do veículo.', 2600);
+      }
     } else {
       this.player.drive(keys, locked);
     }
+
     this.player.update();
     this.vehicles.update(time, delta);
     for (const n of this.npcs) n.update(time, this);
@@ -335,15 +540,22 @@ export class WorldScene extends Phaser.Scene {
 
     // alvo de interação
     let target: Candidate | null = null;
-    if (!locked) target = resolveTarget({ x: fx.x, y: fx.y, dir: this.player.dir }, inVehicle ? this.vehicles.exitCandidates() : this.candidates());
+    if (!locked) {
+      target = resolveTarget(
+        { x: fx.x, y: fx.y, dir: this.vehicles.heading() ?? this.player.dir },
+        inVehicle ? this.vehicles.exitCandidates() : this.candidates(),
+      );
+    }
     this.setTarget(target);
     if (target && !this.bubble.isShowing()) this.prompt.show(`${target.verb} ${target.label}`, fx.x, fx.y - 66);
     else this.prompt.hide();
-    if (this.bubble.isShowing() && this.currentTarget === null && !locked) { /* balão segue o tempo próprio */ }
-    if (!inVehicle) this.detectPois();
-    if (!inVehicle && !locked) this.detectPortals(time);
+
+    // Agora POIs e Portais funcionam tanto a pé quanto dirigindo veículos!
+    if (!riding) this.detectPois(fx.x, fx.y);
+    if (!riding && !locked) this.detectPortals(time, fx.x, fx.y, driving);
+
     if (!locked && !this.transitioning) {
-      const movingNow = inVehicle ? this.vehicles.isMoving() : this.player.moving;
+      const movingNow = driving ? this.vehicles.isMoving() : riding ? false : this.player.moving;
       vitals.tick(delta / 1000, { moving: movingNow, running: keys.run && movingNow, driving: inVehicle });
       if (!inVehicle) this.detectHazards(time);
     }
@@ -351,8 +563,13 @@ export class WorldScene extends Phaser.Scene {
     // passos
     if (!inVehicle && this.player.moving && !locked) {
       this.stepTimer -= delta;
-      if (this.stepTimer <= 0) { audio.play('step'); this.stepTimer = keys.run ? 230 : 330; }
-    } else this.stepTimer = 0;
+      if (this.stepTimer <= 0) {
+        audio.play('step');
+        this.stepTimer = keys.run ? 230 : 330;
+      }
+    } else {
+      this.stepTimer = 0;
+    }
 
     this.emitMoved(time);
     this.minimapTimer -= delta;
@@ -368,22 +585,29 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private setTarget(c: Candidate | null) {
-    const same = (!c && !this.currentTarget) || (c && this.currentTarget && c.kind === this.currentTarget.kind && c.id === this.currentTarget.id && c.verb === this.currentTarget.verb);
+    const same =
+      (!c && !this.currentTarget) ||
+      (c &&
+        this.currentTarget &&
+        c.kind === this.currentTarget.kind &&
+        c.id === this.currentTarget.id &&
+        c.verb === this.currentTarget.verb);
     const label = !c
       ? 'Ação'
       : c.kind === 'vehicle'
-        ? this.vehicles.isDriving()
+        ? this.vehicles.isInAnyVehicle()
           ? 'Sair'
-          : 'Dirigir'
+          : c.verb.startsWith('Carona')
+            ? 'Carona'
+            : 'Dirigir'
         : c.verb === 'Falar com'
           ? 'Falar'
-          : c.verb === 'Inspecionar'
-            ? 'Ver'
-            : c.verb.split(' ')[0]!;
-    this.touchControls?.setActionLabel(
-      label,
-      c ? `${c.verb} ${c.label}` : 'Ação contextual',
-    );
+          : c.verb === 'Manutenção em'
+            ? 'Reparar'
+            : c.verb === 'Inspecionar'
+              ? 'Ver'
+              : c.verb.split(' ')[0]!;
+    this.touchControls?.setActionLabel(label, c ? `${c.verb} ${c.label}` : 'Ação contextual');
     if (same) return;
     this.currentTarget = c;
     gameEvents.emit('target:changed', { target: c ? { kind: c.kind, id: c.id, label: c.label, verb: c.verb } : null });
@@ -417,9 +641,14 @@ export class WorldScene extends Phaser.Scene {
     if (this.vehicles.isDriving()) this.vehicles.honk();
   };
 
+  private onPassengerKeyDown = (event: KeyboardEvent) => {
+    if (event.repeat || this.locks.size > 0 || this.transitioning) return;
+    if (this.vehicles.isDriving()) this.onPassengerAction();
+  };
+
   private performInteraction() {
     if (this.locks.size > 0 || this.transitioning) return;
-    if (this.vehicles.isDriving()) {
+    if (this.vehicles.isInAnyVehicle()) {
       this.vehicles.exit();
       return;
     }
@@ -442,42 +671,74 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private detectPois() {
-    const fx = this.player.x, fy = this.player.y - 2;
+  private detectPois(px: number, py: number) {
+    const fy = py - 2;
     const now = new Set<string>();
     for (const poi of this.region.byType.poi) {
-      if (pointInRect(fx, fy, { x: poi.x, y: poi.y, w: poi.width, h: poi.height })) now.add(poi.name);
+      if (pointInRect(px, fy, { x: poi.x, y: poi.y, w: poi.width, h: poi.height })) now.add(poi.name);
     }
-    for (const name of now) if (!this.poiInside.has(name)) {
-      const poi = this.region.byType.poi.find((p) => p.name === name)!;
-      gameEvents.emit('poi:enter', { name, label: String(propsOf(poi).label ?? name), region: this.region.id });
+    for (const name of now) {
+      if (!this.poiInside.has(name)) {
+        const poi = this.region.byType.poi.find((p) => p.name === name)!;
+        gameEvents.emit('poi:enter', { name, label: String(propsOf(poi).label ?? name), region: this.region.id });
+      }
     }
-    for (const name of this.poiInside) if (!now.has(name)) {
-      const poi = this.region.byType.poi.find((p) => p.name === name)!;
-      gameEvents.emit('poi:exit', { name, label: String(propsOf(poi).label ?? name), region: this.region.id });
+    for (const name of this.poiInside) {
+      if (!now.has(name)) {
+        const poi = this.region.byType.poi.find((p) => p.name === name)!;
+        gameEvents.emit('poi:exit', { name, label: String(propsOf(poi).label ?? name), region: this.region.id });
+      }
     }
     this.poiInside = now;
   }
 
-  private detectPortals(time: number) {
+  private detectPortals(time: number, px: number, py: number, inVehicle: boolean) {
     if (this.transitioning || time - this.arrivedAt < 1200) return;
-    const fx = this.player.x, fy = this.player.y - 2;
-    for (const p of this.region.byType.portal) {
-      if (!pointInRect(fx, fy, { x: p.x, y: p.y, w: p.width, h: p.height })) continue;
-      const pr = propsOf(p);
-      this.changeRegion(String(pr.to) as RegionId, String(pr.spawn ?? 'default'));
-      return;
+    const bodyRect = inVehicle ? this.vehicles.activeBodyRect() : null;
+    const p = findTriggeredPortal({ x: px, y: py - 2 }, bodyRect, this.region.byType.portal, inVehicle);
+    if (!p) return;
+    const pr = propsOf(p);
+    this.changeRegion(String(pr.to) as RegionId, String(pr.spawn ?? 'default'));
+  }
+
+  private currentVehiclePacket(): RemoteVehicleState | null {
+    if (this.vehicles.isDriving()) {
+      const id = this.vehicles.currentId();
+      if (!id) return null;
+      return { id, angle: Number(this.vehicles.angle().toFixed(2)), role: 'driver', seat: 0 };
     }
+    if (this.vehicles.isRidingRemote()) {
+      const id = this.vehicles.currentId();
+      const driverId = this.vehicles.currentRideDriverId();
+      if (!id || !driverId) return null;
+      return {
+        id,
+        angle: Number(this.vehicles.angle().toFixed(2)),
+        role: 'passenger',
+        seat: this.vehicles.currentRideSeat(),
+        driverId,
+      };
+    }
+    return null;
   }
 
   private emitMoved(time: number) {
     const l = this.lastEmit;
     const fx = this.vehicles.focus() ?? { x: this.player.x, y: this.player.y };
     const moving = this.vehicles.isDriving() ? this.vehicles.isMoving() : this.player.moving;
+    const vehicle = this.currentVehiclePacket();
+    const vKey = vehicle ? `${vehicle.id}:${vehicle.role}:${vehicle.angle}` : '';
     const moved = Math.abs(fx.x - l.x) >= 1 || Math.abs(fx.y - l.y) >= 1;
-    if ((moved || moving !== l.moving) && time - l.t >= 50) {
-      this.lastEmit = { x: fx.x, y: fx.y, moving, t: time };
-      gameEvents.emit('player:moved', { x: Math.round(fx.x), y: Math.round(fx.y), dir: this.vehicles.heading() ?? this.player.dir, moving, region: this.region.id });
+    if ((moved || moving !== l.moving || vKey !== l.vKey) && time - l.t >= 50) {
+      this.lastEmit = { x: fx.x, y: fx.y, moving, vKey, t: time };
+      gameEvents.emit('player:moved', {
+        x: Math.round(fx.x),
+        y: Math.round(fx.y),
+        dir: this.vehicles.heading() ?? this.player.dir,
+        moving,
+        region: this.region.id,
+        vehicle,
+      });
     }
   }
 
@@ -519,11 +780,15 @@ export class WorldScene extends Phaser.Scene {
   }
 
   say(who: 'player' | `npc:${string}` | `remote:${string}`, text: string, ms = 4000) {
-    if (who === 'player') this.bubble.show(text, this.player.x, this.player.y - 58, ms);
-    else if (who.startsWith('npc:')) {
+    if (who === 'player') {
+      const f = this.vehicles.focus() ?? { x: this.player.x, y: this.player.y };
+      this.bubble.show(text, f.x, f.y - 58, ms);
+    } else if (who.startsWith('npc:')) {
       const n = this.npcs.find((x) => x.def.id === who.slice(4));
       if (n) this.bubble.show(text, n.x, n.y - 60, ms);
-    } else this.remotePlayers.say(who.slice(7), text, ms);
+    } else {
+      this.remotePlayers.say(who.slice(7), text, ms);
+    }
   }
 
   teleport(to: string | { x: number; y: number }) {
@@ -537,6 +802,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.transitioning) return;
     this.transitioning = true;
     audio.play('door');
+    const carryVehicle = this.vehicles.isDriving() ? this.vehicles.exportCarry() : null;
+    if (this.vehicles.isInAnyVehicle()) this.vehicles.exit(true);
     const from = this.region.id;
     gameEvents.emit('portal:use', { from, to: region, spawn });
     this.player.stop();
@@ -544,7 +811,7 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       session.region = region;
       session.spawn = spawn;
-      this.scene.restart({ region, spawn, from } satisfies WorldInit);
+      this.scene.restart({ region, spawn, from, carryVehicle } satisfies WorldInit);
     });
   }
 
@@ -582,7 +849,6 @@ export class WorldScene extends Phaser.Scene {
     if (this.rain) { this.rain.destroy(); this.rain = null; }
     if (on ?? this.region.meta.ambient === 'chuva') this.rain = new Rain(this, () => this.lighting.lightning());
   }
-
 
   /** Fachada tipada entregue à etapa 2 (ver core/gameApi.ts). */
   controller(): WorldController {
