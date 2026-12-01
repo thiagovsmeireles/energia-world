@@ -8,7 +8,9 @@
     "dev": "next dev -p 3000 -H 127.0.0.1",
     "build": "next build",
     "start": "next start -p 3000 -H 127.0.0.1",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --root ../.. apps/web",
+    "test:e2e": "playwright test -c ../../e2e/web/playwright.config.ts"
   },
   "dependencies": {
     "@energia/contracts": "*",

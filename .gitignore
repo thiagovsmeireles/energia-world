@@ -16,5 +16,9 @@ apps/api/uploads/*
 *.tsbuildinfo
 .tmp/
 e2e/.auth/
+# Artefatos gerados pelos testes E2E (screenshots/resultados) — regenerados a cada execução
+e2e/**/screenshots/
+e2e/**/.screenshots/
+e2e/**/.results/
 .DS_Store
 Thumbs.db
