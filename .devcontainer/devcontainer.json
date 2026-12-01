@@ -1,0 +1,29 @@
+{
+  "name": "ENERGIA WORLD — Online Server & Dev",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm",
+  "postCreateCommand": "npm ci",
+  "forwardPorts": [5173, 3000, 3001, 2567],
+  "portsAttributes": {
+    "5173": {
+      "label": "ENERGIA WORLD — Cliente do Jogo",
+      "onAutoForward": "openPreview"
+    },
+    "3000": {
+      "label": "ENERGIA WORLD — Portal Web (Next.js)",
+      "onAutoForward": "notify"
+    },
+    "3001": {
+      "label": "ENERGIA WORLD — API Fastify",
+      "visibility": "public"
+    },
+    "2567": {
+      "label": "ENERGIA WORLD — Multiplayer Colyseus",
+      "visibility": "public"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode"]
+    }
+  }
+}

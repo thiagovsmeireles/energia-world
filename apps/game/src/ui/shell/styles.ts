@@ -575,6 +575,11 @@ html.ew-touch .ew-touch-only{display:flex!important}
 .ew-chat-form{display:flex;gap:6px;margin-top:8px}
 .ew-chat-form .ew-input{flex:1}
 .ew-chat-channels{display:flex;gap:4px;margin-bottom:8px}
+.ew-p2p-bar{background:#fff7e4;border:2px solid #8f4f22;border-radius:5px;padding:8px 10px;margin-bottom:8px;display:flex;flex-direction:column;gap:7px}
+.ew-p2p-bar[hidden]{display:none!important}
+.ew-p2p-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ew-p2p-form{display:flex;gap:6px;align-items:center}
+.ew-p2p-input{flex:1;min-width:0;padding:5px 9px!important;font-size:12px!important}
 
 /* Ajuda/config */
 .ew-keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:7px}

@@ -1,6 +1,6 @@
 import type { ClientChatMsg, ServerChatMsg, ServerSystemMsg } from '@energia/shared';
 import { multiplayer, type MultiplayerState } from '../../../net/multiplayer';
-import { Modal, button, clearNode, el, textInput } from '../dom';
+import { Modal, button, clearNode, el, textInput, toast } from '../dom';
 import { shellState } from '../state';
 
 export interface ChatLine {
@@ -110,6 +110,7 @@ export function openChat(root: HTMLElement, opts: ChatOptions = {}): Modal {
   const log = el('div', { class: 'ew-chat-log', role: 'log' });
   log.setAttribute('aria-live', 'polite');
   const status = el('p', { class: 'ew-chat-status' });
+  const p2pBar = el('div', { class: 'ew-p2p-bar', hidden: true });
   const form = el('form', { class: 'ew-chat-form' });
   const input = textInput({ placeholder: 'Escreva uma mensagem e pressione Enter…', maxLength: 240, autocomplete: 'off' });
   const send = button('Enviar', () => undefined, { class: 'ew-btn--primary ew-btn--small' });
@@ -130,6 +131,51 @@ export function openChat(root: HTMLElement, opts: ChatOptions = {}): Modal {
     channelBar.append(b);
   }
 
+  const roomInput = textInput({ placeholder: 'Trocar sala (ex.: equipe-01)', maxLength: 24, autocomplete: 'off' });
+  roomInput.classList.add('ew-p2p-input');
+  roomInput.setAttribute('aria-label', 'Código da sala online');
+  const roomForm = el('form', { class: 'ew-p2p-form' });
+  const joinBtn = button('Entrar na sala', () => undefined, { class: 'ew-btn--small' });
+  joinBtn.type = 'submit';
+  roomForm.append(roomInput, joinBtn);
+  roomForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const next = roomInput.value.trim();
+    if (!next) return;
+    roomInput.value = '';
+    void multiplayer.switchRoom(next);
+  });
+
+  const p2pTop = el('div', { class: 'ew-p2p-top' });
+  p2pBar.append(p2pTop, roomForm);
+
+  const renderP2pBar = (state: MultiplayerState = multiplayer.state) => {
+    const isP2p = state.mode === 'p2p';
+    p2pBar.hidden = !isP2p;
+    clearNode(p2pTop);
+    if (!isP2p) return;
+
+    const code = state.roomCode ?? 'vila-publica';
+    roomInput.placeholder = `Trocar sala (atual: ${code})`;
+    p2pTop.append(
+      el('span', { class: 'ew-pill ew-pill--ok', text: `ONLINE P2P · Sala: ${code}` }),
+      el('span', {
+        class: 'ew-small ew-muted',
+        text: `${state.online} aqui · ${state.totalInRoom ?? state.online} na sala`,
+      }),
+      button('Copiar convite', async () => {
+        const url = multiplayer.inviteUrl();
+        if (!url) return;
+        try {
+          await navigator.clipboard.writeText(url);
+          toast('Link da sala copiado! Envie para seus colegas entrarem juntos.', 'success');
+        } catch {
+          toast(`Convite: ${url}`, 'info', 6000);
+        }
+      }, { class: 'ew-btn--primary ew-btn--small' }),
+    );
+  };
+
   const renderStatus = (state: MultiplayerState = multiplayer.state) => {
     clearNode(status);
     const dot = el('span', { class: `ew-dot ew-dot--${state.status === 'online' ? 'online' : state.status === 'connecting' ? 'connecting' : 'offline'}` });
@@ -137,6 +183,7 @@ export function openChat(root: HTMLElement, opts: ChatOptions = {}): Modal {
     input.disabled = state.status !== 'online';
     send.disabled = state.status !== 'online';
     log.dataset.status = state.status;
+    renderP2pBar(state);
   };
 
   const renderLog = () => {
@@ -194,10 +241,10 @@ export function openChat(root: HTMLElement, opts: ChatOptions = {}): Modal {
   const retry = button('Tentar conectar de novo', () => opts.onRetry?.(), { class: 'ew-btn--small' });
   retry.hidden = multiplayer.state.status === 'online';
 
-  modal.body.append(status, channelBar, log, form, retry);
+  modal.body.append(p2pBar, status, channelBar, log, form, retry);
   form.append(input, send);
   modal.footer.append(
-    el('p', { class: 'ew-small ew-muted', text: 'Espaço abre o chat · Esc fecha' }),
+    el('p', { class: 'ew-small ew-muted ew-pc-only', text: 'Espaço abre o chat · Esc fecha' }),
     button('Fechar', () => modal.close(), { class: 'ew-btn--ghost' }),
   );
 

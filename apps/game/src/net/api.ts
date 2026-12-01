@@ -19,7 +19,7 @@ import {
 } from '@energia/contracts';
 import type { KnowledgeDoc, StructureModel } from '@energia/knowledge';
 import type { PlayerProfile } from '@energia/shared';
-import { API_URL } from '../core/config';
+import { API_URL, HAS_CUSTOM_API_URL } from '../core/config';
 import { offlineFetch } from './offline/server';
 
 /**
@@ -91,7 +91,7 @@ class ApiClient {
 
     let res: Response;
     try {
-      res = import.meta.env.VITE_OFFLINE_DEMO === '1'
+      res = import.meta.env.VITE_OFFLINE_DEMO === '1' && !HAS_CUSTOM_API_URL
         ? await offlineFetch(path, { ...init, headers })
         : await fetch(`${this.baseUrl}${path}`, { ...init, headers });
     } catch {

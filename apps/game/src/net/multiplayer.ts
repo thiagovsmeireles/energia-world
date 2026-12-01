@@ -2,20 +2,33 @@ import { Client, type Room } from 'colyseus.js';
 import { MSG, ROOMS, type ClientChatMsg, type ServerChatMsg, type ServerSystemMsg } from '@energia/shared';
 import type { CharacterAppearance, Direction, RegionId } from '@energia/shared';
 import { gameApi } from '../core/gameApi';
-import { MP_URL } from '../core/config';
+import { MP_URL, USE_P2P_MULTIPLAYER } from '../core/config';
+import {
+  DEFAULT_P2P_ROOM,
+  P2pSession,
+  buildInviteUrl,
+  normalizeRoomCode,
+  readRoomCodeFromUrl,
+  updateBrowserRoomUrl,
+} from './p2pMultiplayer';
 
 /**
- * Cliente multiplayer (Colyseus). O servidor é autoritativo para posição/colisão e moderação.
- * A interface consome eventos daqui; o mundo recebe jogadores remotos via `gameApi.world.remote`.
+ * Cliente multiplayer unificado:
+ * - Em produção com servidor Colyseus (?mp= ou servidor local), usa sala autoritativa Colyseus.
+ * - No GitHub Pages (VITE_OFFLINE_DEMO=1) ou com ?p2p=1/?sala=..., usa WebRTC P2P via Trystero/Nostr.
  */
 
 export type MultiplayerStatus = 'idle' | 'connecting' | 'online' | 'offline';
+export type MultiplayerMode = 'colyseus' | 'p2p';
 
 export interface MultiplayerState {
   status: MultiplayerStatus;
   detail: string;
   roomId: string | null;
   online: number;
+  mode?: MultiplayerMode;
+  roomCode?: string | null;
+  totalInRoom?: number;
 }
 
 export interface ConnectOptions {
@@ -23,6 +36,10 @@ export interface ConnectOptions {
   region: RegionId;
   spawn: string;
   appearance: CharacterAppearance;
+  nickname?: string;
+  x?: number;
+  y?: number;
+  roomCode?: string;
 }
 
 interface MpPlayer {
@@ -53,12 +70,22 @@ type HistoryListener = (msgs: ServerChatMsg[]) => void;
 class MultiplayerClient {
   private client: Client | null = null;
   private room: Room | null = null;
+  private p2p: P2pSession | null = null;
+  private requestedRoom: string | null = null;
   private seq = 0;
   private lastMoveAt = 0;
   private manualClose = false;
   private reconnectAttempts = 0;
   private connectOptions: ConnectOptions | null = null;
-  private current: MultiplayerState = { status: 'idle', detail: 'Não conectado.', roomId: null, online: 0 };
+  private current: MultiplayerState = {
+    status: 'idle',
+    detail: 'Não conectado.',
+    roomId: null,
+    online: 0,
+    mode: USE_P2P_MULTIPLAYER ? 'p2p' : 'colyseus',
+    roomCode: USE_P2P_MULTIPLAYER ? readRoomCodeFromUrl() : null,
+    totalInRoom: 0,
+  };
   private chatListeners = new Set<ChatListener>();
   private systemListeners = new Set<SystemListener>();
   private statusListeners = new Set<StatusListener>();
@@ -70,7 +97,7 @@ class MultiplayerClient {
   }
 
   get active(): boolean {
-    return this.current.status === 'online' && !!this.room;
+    return this.current.status === 'online' && (!!this.room || !!this.p2p);
   }
 
   onChat(fn: ChatListener): () => void {
@@ -105,12 +132,26 @@ class MultiplayerClient {
     }
   }
 
+  private emitChat(msg: ServerChatMsg) {
+    for (const fn of this.chatListeners) fn(msg);
+  }
+
+  private emitSystem(msg: ServerSystemMsg) {
+    for (const fn of this.systemListeners) fn(msg);
+  }
+
   async connect(opts: ConnectOptions): Promise<void> {
     this.manualClose = false;
     this.connectOptions = opts;
+
+    if (USE_P2P_MULTIPLAYER) {
+      await this.connectP2p(opts);
+      return;
+    }
+
     this.disconnect(false);
     this.manualClose = false;
-    this.setStatus('connecting', 'Conectando à sala da região…', { online: 0, roomId: null });
+    this.setStatus('connecting', 'Conectando à sala da região…', { online: 0, roomId: null, mode: 'colyseus', roomCode: null });
     try {
       this.client ??= new Client(MP_URL);
       const room = await this.client.joinOrCreate(ROOMS.region, {
@@ -128,6 +169,8 @@ class MultiplayerClient {
       this.setStatus('online', 'Conectado. Outros jogadores podem conversar com você.', {
         roomId: room.roomId,
         online: 0,
+        mode: 'colyseus',
+        roomCode: null,
       });
       room.send(MSG.appearance, { appearance: opts.appearance });
       this.bind(room);
@@ -137,21 +180,128 @@ class MultiplayerClient {
       const friendly = /token|auth|401|4401/i.test(message)
         ? 'Sessão do multiplayer inválida. Entre novamente para conversar.'
         : 'Multiplayer indisponível no momento. Você pode continuar jogando sozinho.';
-      this.setStatus('offline', friendly, { roomId: null, online: 0 });
+      this.setStatus('offline', friendly, { roomId: null, online: 0, mode: 'colyseus' });
       this.room = null;
     }
   }
 
-  private bind(room: Room) {
-    room.onMessage<ServerChatMsg>(MSG.chat, (msg) => {
-      for (const fn of this.chatListeners) fn(msg);
+  private async connectP2p(opts: ConnectOptions): Promise<void> {
+    const roomCode = normalizeRoomCode(opts.roomCode ?? this.requestedRoom ?? readRoomCodeFromUrl());
+    this.requestedRoom = roomCode;
+    updateBrowserRoomUrl(roomCode);
+
+    const worldPlayer = gameApi.getWorld()?.player();
+    const x = opts.x ?? worldPlayer?.x ?? 160;
+    const y = opts.y ?? worldPlayer?.y ?? 600;
+    const dir = worldPlayer?.dir ?? 'down';
+    const nickname = (opts.nickname || 'Colega').trim().slice(0, 24);
+
+    // Se já estamos na mesma sala P2P, apenas atualiza região/aparência sem derrubar os peers WebRTC.
+    if (this.p2p && this.p2p.roomCode === roomCode) {
+      this.p2p.setNickname(nickname);
+      this.p2p.setAppearance(opts.appearance);
+      this.p2p.setRegion(opts.region, { x, y, dir });
+      this.setStatus('online', `Online P2P na sala "${roomCode}".`, {
+        mode: 'p2p',
+        roomId: roomCode,
+        roomCode,
+        online: this.p2p.regionPeerCount,
+        totalInRoom: this.p2p.peerCount,
+      });
+      return;
+    }
+
+    if (this.p2p) {
+      await this.p2p.destroy();
+      this.p2p = null;
+    }
+
+    this.setStatus('connecting', `Conectando à sala "${roomCode}" via WebRTC…`, {
+      mode: 'p2p',
+      roomId: roomCode,
+      roomCode,
+      online: 0,
+      totalInRoom: 0,
     });
+
+    try {
+      this.p2p = new P2pSession(
+        roomCode,
+        {
+          nickname,
+          appearance: opts.appearance,
+          region: opts.region,
+          x,
+          y,
+          dir,
+          moving: false,
+        },
+        {
+          getWorld: () => gameApi.getWorld(),
+          onChat: (msg) => this.emitChat(msg),
+          onSystem: (msg) => this.emitSystem(msg),
+          onCounts: ({ regionOnline, totalInRoom }) => {
+            if (this.current.mode !== 'p2p') return;
+            this.current = { ...this.current, online: regionOnline, totalInRoom };
+            for (const fn of this.statusListeners) fn(this.current);
+          },
+          onReady: () => {
+            if (!this.p2p || this.p2p.roomCode !== roomCode) return;
+            this.setStatus('online', `Online P2P na sala "${roomCode}". Compartilhe o link para jogar junto.`, {
+              mode: 'p2p',
+              roomId: roomCode,
+              roomCode,
+              online: this.p2p.regionPeerCount,
+              totalInRoom: this.p2p.peerCount,
+            });
+          },
+          onError: (msg) => {
+            this.emitSystem({ kind: 'aviso', text: msg });
+          },
+        },
+      );
+      this.setStatus('online', `Online P2P na sala "${roomCode}". Compartilhe o link para jogar junto.`, {
+        mode: 'p2p',
+        roomId: roomCode,
+        roomCode,
+        online: 0,
+        totalInRoom: 0,
+      });
+    } catch {
+      this.setStatus('offline', 'Navegador sem suporte WebRTC ou bloqueio de rede.', {
+        mode: 'p2p',
+        roomId: null,
+        roomCode,
+        online: 0,
+        totalInRoom: 0,
+      });
+      this.p2p = null;
+    }
+  }
+
+  async switchRoom(nextCode: string): Promise<void> {
+    const code = normalizeRoomCode(nextCode);
+    this.requestedRoom = code;
+    updateBrowserRoomUrl(code);
+    if (!this.connectOptions) {
+      this.setStatus(this.current.status, `Sala selecionada: "${code}".`, { roomCode: code, roomId: code });
+      return;
+    }
+    this.emitSystem({ kind: 'info', text: `Trocando para a sala "${code}"…` });
+    await this.connect({ ...this.connectOptions, roomCode: code });
+  }
+
+  inviteUrl(): string | null {
+    if (!USE_P2P_MULTIPLAYER && this.current.mode !== 'p2p') return null;
+    return buildInviteUrl(this.current.roomCode ?? this.requestedRoom ?? DEFAULT_P2P_ROOM);
+  }
+
+  private bind(room: Room) {
+    room.onMessage<ServerChatMsg>(MSG.chat, (msg) => this.emitChat(msg));
     room.onMessage<ServerChatMsg[]>(MSG.chatHistory, (msgs) => {
       if (Array.isArray(msgs)) for (const fn of this.historyListeners) fn(msgs);
     });
-    room.onMessage<ServerSystemMsg>(MSG.system, (msg) => {
-      for (const fn of this.systemListeners) fn(msg);
-    });
+    room.onMessage<ServerSystemMsg>(MSG.system, (msg) => this.emitSystem(msg));
     room.onStateChange((state) => this.reconcile(state as MpState));
     room.onLeave((code) => {
       const wasManual = this.manualClose;
@@ -217,6 +367,10 @@ class MultiplayerClient {
   }
 
   sendMove(x: number, y: number, dir: Direction, moving: boolean) {
+    if (this.p2p && this.current.status === 'online') {
+      this.p2p.sendMove(x, y, dir, moving);
+      return;
+    }
     if (!this.room || this.current.status !== 'online') return;
     const now = performance.now();
     if (now - this.lastMoveAt < 50) return;
@@ -226,12 +380,18 @@ class MultiplayerClient {
 
   sendChat(text: string, channel: ClientChatMsg['channel'] = 'sala'): boolean {
     const clean = text.trim();
-    if (!this.room || this.current.status !== 'online' || !clean) return false;
+    if (!clean || this.current.status !== 'online') return false;
+    if (this.p2p) return this.p2p.sendChat(clean, channel);
+    if (!this.room) return false;
     this.room.send(MSG.chat, { channel, text: clean } satisfies ClientChatMsg);
     return true;
   }
 
   sendAppearance(appearance: CharacterAppearance) {
+    if (this.p2p) {
+      this.p2p.setAppearance(appearance);
+      return;
+    }
     if (this.room && this.current.status === 'online') this.room.send(MSG.appearance, { appearance });
   }
 
@@ -239,6 +399,11 @@ class MultiplayerClient {
     this.manualClose = true;
     this.connectOptions = null;
     this.clearRemotes();
+    if (this.p2p) {
+      const p2p = this.p2p;
+      this.p2p = null;
+      void p2p.destroy();
+    }
     const room = this.room;
     this.room = null;
     if (room) {
