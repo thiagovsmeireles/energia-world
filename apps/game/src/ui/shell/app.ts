@@ -2,7 +2,7 @@ import { STRUCTURES, type StructureModel } from '@energia/knowledge';
 import type { RegionId } from '@energia/shared';
 import { sectorInfo } from '@energia/shared';
 import { gameEvents } from '../../core/events';
-import { USE_P2P_MULTIPLAYER } from '../../core/config';
+import { USE_CF_MULTIPLAYER, USE_P2P_MULTIPLAYER } from '../../core/config';
 import { gameApi } from '../../core/gameApi';
 import { installPlatformSync } from '../../core/platform';
 import { session } from '../../core/session';
@@ -142,17 +142,19 @@ function destroyHud() {
 }
 
 function connectMultiplayer(target: RegionId, spawn: string) {
-  if (!USE_P2P_MULTIPLAYER && (!shellState.authenticated || !api.token)) return;
-  if (!USE_P2P_MULTIPLAYER && regionSinceConnect === target && multiplayer.active) return;
+  const staticRoomMode = USE_CF_MULTIPLAYER || USE_P2P_MULTIPLAYER;
+  if (!staticRoomMode && (!shellState.authenticated || !api.token)) return;
+  if (!staticRoomMode && regionSinceConnect === target && multiplayer.active) return;
   regionSinceConnect = target;
   const profile = shellState.profile;
   const worldPlayer = gameApi.getWorld()?.player();
   void multiplayer.connect({
-    token: api.token ?? 'p2p',
+    token: api.token ?? (USE_CF_MULTIPLAYER ? 'cloudflare' : 'p2p'),
     region: target,
     spawn,
     appearance: profile?.appearance ?? session.appearance,
     nickname: profile?.nickname || shellState.me?.user.nickname || session.nickname,
+    userId: shellState.me?.user.id,
     x: worldPlayer?.x,
     y: worldPlayer?.y,
   });
@@ -354,7 +356,7 @@ export function mountGameShell() {
     region = r;
     session.region = r;
     session.spawn = spawn;
-    if (USE_P2P_MULTIPLAYER || shellState.authenticated) connectMultiplayer(r, spawn);
+    if (USE_CF_MULTIPLAYER || USE_P2P_MULTIPLAYER || shellState.authenticated) connectMultiplayer(r, spawn);
   });
 
   gameEvents.on('player:moved', (p) => {

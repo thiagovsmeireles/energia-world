@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
   /** URL WebSocket do servidor multiplayer (Colyseus). Padrão: DEFAULT_URLS.multiplayer */
   readonly VITE_MP_URL?: string;
+  /** URL HTTP/WebSocket do Worker multiplayer em Cloudflare Durable Objects. */
+  readonly VITE_CF_MP_URL?: string;
   /** Build estático demonstrativo: API simulada no navegador, dados locais. */
   readonly VITE_OFFLINE_DEMO?: string;
 }

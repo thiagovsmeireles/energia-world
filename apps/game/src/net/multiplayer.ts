@@ -2,7 +2,8 @@ import { Client, type Room } from 'colyseus.js';
 import { MSG, ROOMS, type ClientChatMsg, type ServerChatMsg, type ServerSystemMsg } from '@energia/shared';
 import type { CharacterAppearance, Direction, RegionId } from '@energia/shared';
 import { gameApi } from '../core/gameApi';
-import { MP_URL, USE_P2P_MULTIPLAYER } from '../core/config';
+import { CF_MP_URL, MP_URL, USE_CF_MULTIPLAYER, USE_P2P_MULTIPLAYER } from '../core/config';
+import { CfWebsocketSession } from './cfMultiplayer';
 import {
   DEFAULT_P2P_ROOM,
   P2pSession,
@@ -14,12 +15,13 @@ import {
 
 /**
  * Cliente multiplayer unificado:
- * - Em produção com servidor Colyseus (?mp= ou servidor local), usa sala autoritativa Colyseus.
- * - No GitHub Pages (VITE_OFFLINE_DEMO=1) ou com ?p2p=1/?sala=..., usa WebRTC P2P via Trystero/Nostr.
+ * - Com Cloudflare Worker configurado (VITE_CF_MP_URL ou ?cf=/ws=), usa WebSocket + Durable Objects.
+ * - No GitHub Pages sem Worker configurado (ou com ?p2p=1), usa WebRTC P2P via Trystero/Nostr.
+ * - Com servidor dedicado (?mp= ou servidor local), usa sala autoritativa Colyseus.
  */
 
 export type MultiplayerStatus = 'idle' | 'connecting' | 'online' | 'offline';
-export type MultiplayerMode = 'colyseus' | 'p2p';
+export type MultiplayerMode = 'colyseus' | 'cloudflare' | 'p2p';
 
 export interface MultiplayerState {
   status: MultiplayerStatus;
@@ -37,6 +39,7 @@ export interface ConnectOptions {
   spawn: string;
   appearance: CharacterAppearance;
   nickname?: string;
+  userId?: string;
   x?: number;
   y?: number;
   roomCode?: string;
@@ -70,6 +73,7 @@ type HistoryListener = (msgs: ServerChatMsg[]) => void;
 class MultiplayerClient {
   private client: Client | null = null;
   private room: Room | null = null;
+  private cf: CfWebsocketSession | null = null;
   private p2p: P2pSession | null = null;
   private requestedRoom: string | null = null;
   private seq = 0;
@@ -82,8 +86,8 @@ class MultiplayerClient {
     detail: 'Não conectado.',
     roomId: null,
     online: 0,
-    mode: USE_P2P_MULTIPLAYER ? 'p2p' : 'colyseus',
-    roomCode: USE_P2P_MULTIPLAYER ? readRoomCodeFromUrl() : null,
+    mode: USE_CF_MULTIPLAYER ? 'cloudflare' : USE_P2P_MULTIPLAYER ? 'p2p' : 'colyseus',
+    roomCode: USE_CF_MULTIPLAYER || USE_P2P_MULTIPLAYER ? readRoomCodeFromUrl() : null,
     totalInRoom: 0,
   };
   private chatListeners = new Set<ChatListener>();
@@ -97,7 +101,7 @@ class MultiplayerClient {
   }
 
   get active(): boolean {
-    return this.current.status === 'online' && (!!this.room || !!this.p2p);
+    return this.current.status === 'online' && (!!this.room || !!this.cf || !!this.p2p);
   }
 
   onChat(fn: ChatListener): () => void {
@@ -144,6 +148,11 @@ class MultiplayerClient {
     this.manualClose = false;
     this.connectOptions = opts;
 
+    if (USE_CF_MULTIPLAYER && CF_MP_URL) {
+      await this.connectCloudflare(opts);
+      return;
+    }
+
     if (USE_P2P_MULTIPLAYER) {
       await this.connectP2p(opts);
       return;
@@ -183,6 +192,99 @@ class MultiplayerClient {
       this.setStatus('offline', friendly, { roomId: null, online: 0, mode: 'colyseus' });
       this.room = null;
     }
+  }
+
+  private async connectCloudflare(opts: ConnectOptions): Promise<void> {
+    const roomCode = normalizeRoomCode(opts.roomCode ?? this.requestedRoom ?? readRoomCodeFromUrl());
+    this.requestedRoom = roomCode;
+    updateBrowserRoomUrl(roomCode);
+
+    const worldPlayer = gameApi.getWorld()?.player();
+    const x = opts.x ?? worldPlayer?.x ?? 160;
+    const y = opts.y ?? worldPlayer?.y ?? 600;
+    const dir = worldPlayer?.dir ?? 'down';
+    const nickname = (opts.nickname || 'Colega').trim().slice(0, 24);
+
+    if (this.cf && this.cf.roomCode === roomCode) {
+      this.cf.setNickname(nickname);
+      this.cf.setAppearance(opts.appearance);
+      this.cf.setRegion(opts.region, { x, y, dir });
+      if (this.cf.active) {
+        this.setStatus('online', `Online via WebSocket (Cloudflare) na sala "${roomCode}".`, {
+          mode: 'cloudflare',
+          roomId: roomCode,
+          roomCode,
+          online: this.cf.regionPeerCount,
+          totalInRoom: this.cf.peerCount,
+        });
+      }
+      return;
+    }
+
+    if (this.cf) {
+      this.cf.destroy();
+      this.cf = null;
+    }
+    if (this.p2p) {
+      await this.p2p.destroy();
+      this.p2p = null;
+    }
+
+    this.setStatus('connecting', `Conectando via WebSocket à sala "${roomCode}"…`, {
+      mode: 'cloudflare',
+      roomId: roomCode,
+      roomCode,
+      online: 0,
+      totalInRoom: 0,
+    });
+
+    this.cf = new CfWebsocketSession(
+      CF_MP_URL,
+      roomCode,
+      {
+        nickname,
+        appearance: opts.appearance,
+        region: opts.region,
+        x,
+        y,
+        dir,
+        moving: false,
+      },
+      {
+        localUserId: opts.userId,
+        getWorld: () => gameApi.getWorld(),
+        onChat: (msg) => this.emitChat(msg),
+        onHistory: (msgs) => {
+          for (const fn of this.historyListeners) fn(msgs);
+        },
+        onSystem: (msg) => this.emitSystem(msg),
+        onCounts: ({ regionOnline, totalInRoom }) => {
+          if (this.current.mode !== 'cloudflare') return;
+          this.current = { ...this.current, online: regionOnline, totalInRoom };
+          for (const fn of this.statusListeners) fn(this.current);
+        },
+        onConnected: () => {
+          if (!this.cf || this.cf.roomCode !== roomCode) return;
+          this.setStatus('online', `Online via WebSocket (Cloudflare) na sala "${roomCode}".`, {
+            mode: 'cloudflare',
+            roomId: roomCode,
+            roomCode,
+            online: this.cf.regionPeerCount,
+            totalInRoom: this.cf.peerCount,
+          });
+        },
+        onDisconnected: (reason, willRetry) => {
+          if (this.current.mode !== 'cloudflare') return;
+          this.setStatus(willRetry ? 'connecting' : 'offline', reason, {
+            mode: 'cloudflare',
+            roomId: roomCode,
+            roomCode,
+            online: 0,
+            totalInRoom: 0,
+          });
+        },
+      },
+    );
   }
 
   private async connectP2p(opts: ConnectOptions): Promise<void> {
@@ -292,7 +394,9 @@ class MultiplayerClient {
   }
 
   inviteUrl(): string | null {
-    if (!USE_P2P_MULTIPLAYER && this.current.mode !== 'p2p') return null;
+    if (!USE_CF_MULTIPLAYER && !USE_P2P_MULTIPLAYER && this.current.mode !== 'cloudflare' && this.current.mode !== 'p2p') {
+      return null;
+    }
     return buildInviteUrl(this.current.roomCode ?? this.requestedRoom ?? DEFAULT_P2P_ROOM);
   }
 
@@ -367,6 +471,10 @@ class MultiplayerClient {
   }
 
   sendMove(x: number, y: number, dir: Direction, moving: boolean) {
+    if (this.cf && this.current.status === 'online') {
+      this.cf.sendMove(x, y, dir, moving);
+      return;
+    }
     if (this.p2p && this.current.status === 'online') {
       this.p2p.sendMove(x, y, dir, moving);
       return;
@@ -381,6 +489,7 @@ class MultiplayerClient {
   sendChat(text: string, channel: ClientChatMsg['channel'] = 'sala'): boolean {
     const clean = text.trim();
     if (!clean || this.current.status !== 'online') return false;
+    if (this.cf) return this.cf.sendChat(clean, channel);
     if (this.p2p) return this.p2p.sendChat(clean, channel);
     if (!this.room) return false;
     this.room.send(MSG.chat, { channel, text: clean } satisfies ClientChatMsg);
@@ -388,6 +497,10 @@ class MultiplayerClient {
   }
 
   sendAppearance(appearance: CharacterAppearance) {
+    if (this.cf) {
+      this.cf.setAppearance(appearance);
+      return;
+    }
     if (this.p2p) {
       this.p2p.setAppearance(appearance);
       return;
@@ -399,6 +512,10 @@ class MultiplayerClient {
     this.manualClose = true;
     this.connectOptions = null;
     this.clearRemotes();
+    if (this.cf) {
+      this.cf.destroy();
+      this.cf = null;
+    }
     if (this.p2p) {
       const p2p = this.p2p;
       this.p2p = null;

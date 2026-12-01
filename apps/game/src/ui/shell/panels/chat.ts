@@ -150,15 +150,17 @@ export function openChat(root: HTMLElement, opts: ChatOptions = {}): Modal {
   p2pBar.append(p2pTop, roomForm);
 
   const renderP2pBar = (state: MultiplayerState = multiplayer.state) => {
-    const isP2p = state.mode === 'p2p';
-    p2pBar.hidden = !isP2p;
+    const isRoomMode = state.mode === 'cloudflare' || state.mode === 'p2p';
+    p2pBar.hidden = !isRoomMode;
     clearNode(p2pTop);
-    if (!isP2p) return;
+    if (!isRoomMode) return;
 
     const code = state.roomCode ?? 'vila-publica';
+    const modeLabel =
+      state.mode === 'cloudflare' ? `ONLINE WS · Cloudflare · Sala: ${code}` : `ONLINE P2P · Sala: ${code}`;
     roomInput.placeholder = `Trocar sala (atual: ${code})`;
     p2pTop.append(
-      el('span', { class: 'ew-pill ew-pill--ok', text: `ONLINE P2P · Sala: ${code}` }),
+      el('span', { class: 'ew-pill ew-pill--ok', text: modeLabel }),
       el('span', {
         class: 'ew-small ew-muted',
         text: `${state.online} aqui · ${state.totalInRoom ?? state.online} na sala`,

@@ -16,34 +16,55 @@ function urlApiOverride(): string | null {
   }
 }
 
+function normalizeWsBase(raw: string | undefined): string {
+  const clean = (raw ?? '').trim();
+  if (!clean) return '';
+  try {
+    const u = new URL(clean);
+    if (u.protocol === 'https:') u.protocol = 'wss:';
+    else if (u.protocol === 'http:') u.protocol = 'ws:';
+    return u.protocol === 'ws:' || u.protocol === 'wss:' ? u.toString().replace(/\/$/, '') : '';
+  } catch {
+    return '';
+  }
+}
+
 function urlMpOverride(): string | null {
   const raw = params().get('mp')?.trim();
   if (!raw) return null;
-  try {
-    const u = new URL(raw);
-    if (u.protocol === 'https:') u.protocol = 'wss:';
-    else if (u.protocol === 'http:') u.protocol = 'ws:';
-    return u.protocol === 'ws:' || u.protocol === 'wss:' ? u.toString().replace(/\/$/, '') : null;
-  } catch {
-    return null;
-  }
+  return normalizeWsBase(raw) || null;
+}
+
+function urlCfOverride(): string | null {
+  const raw = params().get('cf')?.trim() || params().get('ws')?.trim();
+  if (!raw) return null;
+  return normalizeWsBase(raw) || null;
 }
 
 export const HAS_CUSTOM_API_URL: boolean = urlApiOverride() !== null;
 export const HAS_CUSTOM_MP_URL: boolean = urlMpOverride() !== null;
+export const HAS_CUSTOM_CF_URL: boolean = urlCfOverride() !== null;
 
-/** URLs dos serviços (sobrescrevíveis por ?api=/?mp= na URL ou VITE_API_URL/VITE_MP_URL). */
+/** URLs dos serviços (sobrescrevíveis por ?api=/?mp=/?cf= na URL ou env VITE_*). */
 export const API_URL: string = urlApiOverride() || import.meta.env.VITE_API_URL || DEFAULT_URLS.api;
 export const MP_URL: string = urlMpOverride() || import.meta.env.VITE_MP_URL || DEFAULT_URLS.multiplayer;
+export const CF_MP_URL: string = urlCfOverride() || normalizeWsBase(import.meta.env.VITE_CF_MP_URL);
 
 export const IS_OFFLINE_DEMO: boolean = import.meta.env.VITE_OFFLINE_DEMO === '1';
 
 /**
- * No build estático do GitHub Pages (ou com ?p2p=1 / ?sala=), o multiplayer usa WebRTC P2P
- * sem depender de servidor dedicado — exceto se ?mp=wss://... for informado (ex.: Codespaces).
+ * Prioridade de transporte WebSocket autoritativo:
+ * 1) Cloudflare Durable Objects quando VITE_CF_MP_URL ou ?cf=/?ws= está configurado (e ?p2p=1/?mp= não forçaram outro modo).
+ * 2) WebRTC P2P no build estático sem Worker Cloudflare configurado (ou com ?p2p=1).
+ * 3) Servidor Colyseus padrão (backend local/dedicado).
  */
+export const USE_CF_MULTIPLAYER: boolean =
+  Boolean(CF_MP_URL) && !HAS_CUSTOM_MP_URL && params().get('p2p') !== '1';
+
 export const USE_P2P_MULTIPLAYER: boolean =
-  (IS_OFFLINE_DEMO || params().get('p2p') === '1' || params().has('sala') || params().has('room')) && !HAS_CUSTOM_MP_URL;
+  !USE_CF_MULTIPLAYER &&
+  (IS_OFFLINE_DEMO || params().get('p2p') === '1' || params().has('sala') || params().has('room')) &&
+  !HAS_CUSTOM_MP_URL;
 
 /**
  * O acesso "sandbox" (entra direto na Vila, sem login) existe SOMENTE em desenvolvimento.

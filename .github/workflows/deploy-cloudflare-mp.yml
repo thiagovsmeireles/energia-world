@@ -1,0 +1,27 @@
+name: Deploy Cloudflare Multiplayer (Durable Objects)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/cloudflare-mp/**'
+      - '.github/workflows/deploy-cloudflare-mp.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy-worker:
+    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -p apps/cloudflare-mp/tsconfig.json --noEmit
+      - name: Deploy Worker + Durable Object
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          workingDirectory: apps/cloudflare-mp

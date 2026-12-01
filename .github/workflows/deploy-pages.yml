@@ -30,6 +30,7 @@ jobs:
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_OFFLINE_DEMO: '1'
+          VITE_CF_MP_URL: ${{ vars.VITE_CF_MP_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/game/dist
