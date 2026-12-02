@@ -18,6 +18,7 @@ import type { RouteModule } from './types';
 // Valores fora do domínio NÃO geram erro: sanitizeAppearance normaliza (índice inválido volta ao padrão).
 const AppearanceBody = z
   .object({
+    gender: z.unknown(),
     skin: z.unknown(),
     hair: z.unknown(),
     hairColor: z.unknown(),

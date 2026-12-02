@@ -29,7 +29,13 @@ export function openProfile(root: HTMLElement): Modal {
     modal.body.replaceChildren();
     const me = shellState.me;
     if (!me) {
-      modal.body.append(el('p', { class: 'ew-empty', text: 'Entre na sua conta para ver seu perfil.' }));
+      modal.body.append(
+        el('p', { class: 'ew-empty', text: 'Entre na sua conta para salvar XP e missões, ou personalize seu visual (Masculino / Feminino) agora mesmo.' }),
+        button('👤 Personalizar gênero e aparência', () => {
+          modal.close();
+          openCharacterModal(root);
+        }, { class: 'ew-btn--primary' }),
+      );
       return;
     }
     const { profile, progress, user } = me;

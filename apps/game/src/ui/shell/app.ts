@@ -27,6 +27,7 @@ import { openProfile } from './panels/profile';
 import { openShop } from './panels/shop';
 import { openSnacksModal } from './panels/snacks';
 import { openStructureById } from './panels/structure';
+import { openTournamentsModal } from './panels/tournaments';
 import { shellState } from './state';
 import { ensureShellStyles } from './styles';
 
@@ -266,6 +267,7 @@ function mountWorldUi() {
   if (hud) return;
   hud = mountHud(root(), {
     missions: () => openPanel(() => openMissionsPanel(root(), { onClose: missionCard })),
+    tournaments: () => openPanel(() => openTournamentsModal(root())),
     library: () => openPanel(() => openLibrary(root(), { onDocRead: (docId, title) => missionRunner.tryWorldAction('read', [docId, title]) })),
     shop: () => openPanel(() => openShop(root())),
     character: () => openPanel(() => openCharacterModal(root(), {
@@ -309,6 +311,9 @@ function onKeyDown(ev: KeyboardEvent) {
   if (k === 'm') {
     ev.preventDefault();
     openMissionsPanel(root(), { onClose: missionCard });
+  } else if (k === 't') {
+    ev.preventDefault();
+    openTournamentsModal(root());
   } else if (k === 'l') {
     ev.preventDefault();
     openLibrary(root(), { onDocRead: (docId, title) => missionRunner.tryWorldAction('read', [docId, title]) });
@@ -406,6 +411,8 @@ export function mountGameShell() {
 
     if (action === 'missoes') {
       openPanel(() => openMissionsPanel(root(), { onClose: missionCard }));
+    } else if (action === 'torneio') {
+      openPanel(() => openTournamentsModal(root()));
     } else if (action === 'biblioteca') {
       openPanel(() => openLibrary(root(), { onDocRead: (docId, title) => missionRunner.tryWorldAction('read', [docId, title]) }));
     } else if (action === 'conferencia') {
@@ -431,6 +438,29 @@ export function mountGameShell() {
 
   gameEvents.on('vehicle:enter', ({ vehicleId }) => toast(`Veículo em uso: ${vehicleId.replace(/_/g, ' ')}`, 'info'));
   gameEvents.on('vehicle:exit', () => toast('Você saiu do veículo.', 'info'));
+  gameEvents.on('tournament:open', ({ tab }) => openPanel(() => openTournamentsModal(root(), { initialTab: tab })));
+  gameEvents.on('tournament:race-finished', ({ elapsedMs, score, official, windowKey, aborted }) => {
+    if (aborted) {
+      toast('Rally cancelado.', 'warn');
+      return;
+    }
+    const nickname =
+      shellState.profile?.nickname ||
+      shellState.me?.user.nickname ||
+      session.nickname ||
+      'Visitante';
+    multiplayer.submitTournamentScore({
+      windowKey,
+      gameId: 'corrida',
+      score,
+      timeMs: elapsedMs,
+      official,
+      nickname,
+    });
+    audio.play('levelup');
+    toast(`🏁 Rally concluído em ${(elapsedMs / 1000).toFixed(1)}s · ${score} pts!`, 'success', 4800);
+    openPanel(() => openTournamentsModal(root(), { initialTab: 'ranking' }));
+  });
 
   missionRunner.subscribe(() => missionCard());
 

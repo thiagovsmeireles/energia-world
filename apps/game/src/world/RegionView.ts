@@ -29,6 +29,18 @@ export interface RegionView {
 const DEPTH_GROUND = DEPTH.ground;
 const DEPTH_WIRES = DEPTH.wires;
 
+function poleTextureKey(structureCode: string, kind: string): string {
+  const c = structureCode.toUpperCase();
+  if (kind === 'trafo' || c === 'ET') return 'obj_pole_trafo';
+  if (c === 'ESTAI') return 'obj_pole_estai';
+  if (c.startsWith('U')) return 'obj_pole_mono';
+  if (c.startsWith('CE')) return 'obj_pole_compacta';
+  if (c.startsWith('SI')) return 'obj_pole_bt';
+  if (c.startsWith('B') || c.startsWith('M')) return 'obj_pole_beco';
+  if (c.endsWith('3') || c.endsWith('4')) return 'obj_pole_anchor';
+  return 'obj_pole';
+}
+
 /** Ponto de ancoragem (base) do sprite de decoração: centro-inferior do objeto. */
 function decorKey(sprite: string) {
   return `dc_${sprite}`;
@@ -82,7 +94,8 @@ export function createRegionView(scene: Phaser.Scene, region: RegionData): Regio
   // postes + condutores
   const poles = region.byType.pole.map((p) => ({ obj: p, props: propsOf(p), bx: p.x + p.width / 2, by: p.y + p.height - 2 }));
   for (const p of poles) {
-    const key = p.props.kind === 'trafo' ? 'obj_pole_trafo' : 'obj_pole';
+    const preferred = poleTextureKey(String(p.props.structureCode ?? ''), String(p.props.kind ?? 'normal'));
+    const key = scene.textures.exists(preferred) ? preferred : (p.props.kind === 'trafo' ? 'obj_pole_trafo' : 'obj_pole');
     if (scene.textures.exists(key)) scene.add.image(p.bx, p.by, key).setOrigin(POLE_BASE.x / POLE_W, POLE_BASE.y / POLE_H).setDepth(p.by);
   }
   const lines = new Map<string, typeof poles>();

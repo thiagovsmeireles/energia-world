@@ -5,6 +5,7 @@ export interface VehicleHudActions {
   onHorn?: () => void;
   onExit?: () => void;
   onPassenger?: () => void;
+  onToggleDriveMode?: () => void;
 }
 
 export class VehicleHud {
@@ -20,6 +21,7 @@ export class VehicleHud {
   private readonly passBtn: HTMLButtonElement;
   private readonly touchPassBtn: HTMLButtonElement;
   private readonly touchHornBtn: HTMLButtonElement;
+  private readonly touchModeBtn: HTMLButtonElement;
   private isRemotePassenger = false;
 
   constructor(parent: HTMLElement, actions: VehicleHudActions = {}) {
@@ -88,18 +90,31 @@ export class VehicleHud {
     this.touchPassBtn = document.createElement('button');
     this.touchPassBtn.type = 'button';
     this.touchPassBtn.className = 'ew-vehicle-hud__tbtn';
-    this.touchPassBtn.textContent = '+ Passageiro';
+    this.touchPassBtn.textContent = '+ Pass.';
     this.touchPassBtn.addEventListener('click', () => actions.onPassenger?.());
+
+    this.touchModeBtn = document.createElement('button');
+    this.touchModeBtn.type = 'button';
+    this.touchModeBtn.className = 'ew-vehicle-hud__tbtn ew-vehicle-hud__tbtn--mode';
+    this.touchModeBtn.dataset.driveToggle = '1';
+    this.touchModeBtn.textContent = 'Modo: Direto';
+    this.touchModeBtn.setAttribute('aria-label', 'Alternar estilo de direção entre Joystick Direto e Pedais');
+    this.touchModeBtn.addEventListener('click', () => actions.onToggleDriveMode?.());
 
     const exitBtn = document.createElement('button');
     exitBtn.type = 'button';
     exitBtn.className = 'ew-vehicle-hud__tbtn ew-vehicle-hud__tbtn--exit';
-    exitBtn.textContent = 'Sair do veículo';
+    exitBtn.textContent = 'Sair';
+    exitBtn.setAttribute('aria-label', 'Sair do veículo');
     exitBtn.addEventListener('click', () => actions.onExit?.());
-    touchBar.append(this.touchHornBtn, this.touchPassBtn, exitBtn);
+    touchBar.append(this.touchHornBtn, this.touchPassBtn, this.touchModeBtn, exitBtn);
 
     this.rootEl.append(top, rpmTrack, this.hintEl, touchBar);
     parent.appendChild(this.rootEl);
+  }
+
+  setDriveMode(mode: 'stick' | 'pedals') {
+    this.touchModeBtn.textContent = mode === 'stick' ? 'Modo: Direto' : 'Modo: Pedais';
   }
 
   show(spec: VehicleSpec, passengerNames: string[] = []) {
@@ -107,6 +122,7 @@ export class VehicleHud {
     this.nameEl.textContent = spec.name;
     this.teamEl.textContent = spec.team === 'LINHA_VIVA' ? 'Linha Viva' : spec.team === 'LINHA_MORTA' ? 'Linha Morta' : 'Apoio';
     this.touchHornBtn.hidden = false;
+    this.touchModeBtn.hidden = false;
     this.hintEl.textContent =
       'W/↑ Acelerar · S/↓ Ré · A/D Volante · Shift Freio de mão · G Passageiros · H Buzina · E Sair';
     this.setPassengers(passengerNames, spec.maxPassengers);
@@ -121,6 +137,7 @@ export class VehicleHud {
     this.passBtn.hidden = true;
     this.touchPassBtn.hidden = true;
     this.touchHornBtn.hidden = true;
+    this.touchModeBtn.hidden = true;
     this.gearEl.textContent = 'P';
     this.speedEl.textContent = 'Carona';
     this.surfaceEl.textContent = 'Online';
@@ -143,10 +160,10 @@ export class VehicleHud {
     this.touchPassBtn.hidden = false;
     if (names.length >= maxPassengers) {
       this.passBtn.textContent = 'Desembarcar equipe (G)';
-      this.touchPassBtn.textContent = 'Desembarcar';
+      this.touchPassBtn.textContent = 'Desemb.';
     } else {
       this.passBtn.textContent = '+ Passageiro (G)';
-      this.touchPassBtn.textContent = '+ Passageiro';
+      this.touchPassBtn.textContent = '+ Pass.';
     }
   }
 
@@ -192,10 +209,26 @@ function injectStyles() {
 .ew-vehicle-hud__rpm{height:5px;margin:7px 0 6px;background:#231307;border:1px solid #8f4f22;border-radius:2px;overflow:hidden}
 .ew-vehicle-hud__rpm i{display:block;height:100%;width:15%;background:linear-gradient(90deg,#2bb673,#f2b705 75%,#e5484d);transition:width .06s linear}
 .ew-vehicle-hud__hint{font-size:11px;color:#ead09e;text-align:center}
-.ew-vehicle-hud__touch{display:flex;gap:8px;justify-content:center;pointer-events:auto;margin-top:4px;flex-wrap:wrap}
-.ew-vehicle-hud__tbtn{padding:6px 12px;border:2px solid #2b180a;border-radius:4px;background:linear-gradient(180deg,#f6e6c5,#dfc189);color:#2b180a;font:900 12px system-ui,'Segoe UI',sans-serif;cursor:pointer}
+.ew-vehicle-hud__touch{display:flex;gap:6px;justify-content:flex-start;pointer-events:auto;margin-top:4px;flex-wrap:wrap}
+.ew-vehicle-hud__tbtn{padding:5px 9px;border:2px solid #2b180a;border-radius:4px;background:linear-gradient(180deg,#f6e6c5,#dfc189);color:#2b180a;font:900 11px system-ui,'Segoe UI',sans-serif;cursor:pointer}
+.ew-vehicle-hud__tbtn--mode{background:linear-gradient(180deg,#d7ebfb,#a5d1f3);color:#113d69}
 .ew-vehicle-hud__tbtn--exit{background:linear-gradient(180deg,#f5c74e,#d8961c)}
-@media(max-width:600px){.ew-vehicle-hud{padding:7px 10px;bottom:8px;top:auto}.ew-vehicle-hud__hint{font-size:10px}}
+@media (pointer:coarse),(max-width:820px){
+  .ew-vehicle-hud{top:132px;left:8px;right:auto;bottom:auto;transform:none;width:min(252px,calc(100vw - 130px));padding:6px 8px}
+  .ew-vehicle-hud__top{gap:4px 8px}
+  .ew-vehicle-hud__info{gap:4px}
+  .ew-vehicle-hud__info strong{font-size:12px}
+  .ew-vehicle-hud__occ{max-width:165px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px}
+  .ew-vehicle-hud__metrics{gap:5px}
+  .ew-vehicle-hud__speed{font-size:13px;min-width:54px}
+  .ew-vehicle-hud__surface{font-size:10px;padding:1px 5px}
+  .ew-vehicle-hud__rpm{margin:4px 0}
+}
+@media (max-height:460px) and (pointer:coarse),(max-height:460px) and (max-width:920px){
+  .ew-vehicle-hud{top:6px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);width:min(360px,45vw);padding:5px 8px}
+  .ew-vehicle-hud__touch{justify-content:center}
+  .ew-vehicle-hud__occ{max-width:140px}
+}
 `;
   document.head.appendChild(s);
 }

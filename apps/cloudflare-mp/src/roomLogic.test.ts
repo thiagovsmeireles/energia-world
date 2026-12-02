@@ -192,4 +192,65 @@ describe('Cloudflare Durable Objects RoomEngine', () => {
     expect(driverMoveInP1?.t === 'move' && driverMoveInP1.vehicle).toMatchObject({ id: 'cesto', role: 'driver', seat: 0 });
     expect(pass2InDrv?.t === 'move' && pass2InDrv.vehicle).toMatchObject({ id: 'cesto', role: 'passenger', seat: 2, driverId: 'v-1' });
   });
+
+  it('registra placares de mini-torneio por janela, mantém recorde e faz broadcast do ranking', () => {
+    const sockets: FakeSocket[] = [];
+    const history = createMemoryHistory();
+    let seq = 0;
+    const engine = new RoomEngine('arena-01', () => sockets, history, () => 1_700_000_000_000, () => `t-${++seq}`);
+
+    const s1 = new FakeSocket();
+    const s2 = new FakeSocket();
+    sockets.push(s1, s2);
+    engine.onConnect(s1);
+    engine.onConnect(s2);
+    engine.onMessage(s1, JSON.stringify({ t: 'hello', nickname: 'Ana', appearanceJson: '{}', region: 'vila', x: 100, y: 100, dir: 'down' }));
+    engine.onMessage(s2, JSON.stringify({ t: 'hello', nickname: 'Bruno', appearanceJson: '{}', region: 'vila', x: 120, y: 100, dir: 'down' }));
+
+    engine.onMessage(s1, JSON.stringify({ t: 'tournament_score', windowKey: '2026-12-01-almoco', gameId: 'estruturas', score: 650, timeMs: 32_000, official: true }));
+    engine.onMessage(s2, JSON.stringify({ t: 'tournament_score', windowKey: '2026-12-01-almoco', gameId: 'estruturas', score: 820, timeMs: 28_000, official: true }));
+    // Nota menor do mesmo jogador não sobrescreve seu recorde pessoal
+    engine.onMessage(s2, JSON.stringify({ t: 'tournament_score', windowKey: '2026-12-01-almoco', gameId: 'estruturas', score: 400, timeMs: 40_000, official: true }));
+
+    engine.onMessage(s1, JSON.stringify({ t: 'tournament_sync', windowKey: '2026-12-01-almoco' }));
+    const boards = s1.sent.filter((p) => p.t === 'tournament_board');
+    const last = boards[boards.length - 1];
+    expect(last?.t === 'tournament_board' && last.entries.map((e) => [e.nickname, e.score])).toEqual([
+      ['Bruno', 820],
+      ['Ana', 650],
+    ]);
+  });
+
+  it('deduplica jogador com mesmo clientId e limpa conexões fantasma por timeout', () => {
+    const sockets: FakeSocket[] = [];
+    const history = createMemoryHistory();
+    let seq = 0;
+    let clock = 100_000;
+    const engine = new RoomEngine('vila-publica', () => sockets, history, () => clock, () => `g-${++seq}`);
+
+    const obs = new FakeSocket();
+    const s1 = new FakeSocket();
+    const s2 = new FakeSocket();
+    sockets.push(obs, s1, s2);
+    engine.onConnect(obs);
+    engine.onConnect(s1);
+    engine.onConnect(s2);
+
+    engine.onMessage(obs, JSON.stringify({ t: 'hello', clientId: 'obs', nickname: 'Observador', appearanceJson: '{}', region: 'vila', x: 100, y: 100, dir: 'down' }));
+    engine.onMessage(s1, JSON.stringify({ t: 'hello', clientId: 'tab-thiago', nickname: 'THIAGO', appearanceJson: '{}', region: 'vila', x: 150, y: 200, dir: 'down' }));
+
+    // Mesmo clientId reconecta em novo socket: o socket anterior é encerrado sem clone
+    engine.onMessage(s2, JSON.stringify({ t: 'hello', clientId: 'tab-thiago', nickname: 'THIAGO', appearanceJson: '{}', region: 'vila', x: 160, y: 200, dir: 'down' }));
+    expect(s1.closed).toBe(true);
+    expect(obs.sent.some((p) => p.t === 'leave' && p.id === 'g-2')).toBe(true);
+    const s2Welcome = s2.sent.find((p) => p.t === 'welcome');
+    expect(s2Welcome?.t === 'welcome' && s2Welcome.players.map((p) => p.nickname)).toEqual(['Observador']);
+
+    // Avança relógio além de 65s sem atividade do s2: pruneStaleSockets limpa s2
+    clock += 70_000;
+    engine.onMessage(obs, JSON.stringify({ t: 'ping' }));
+    expect(s2.closed).toBe(true);
+    expect(obs.sent.some((p) => p.t === 'leave' && p.id === 'g-3')).toBe(true);
+    expect(engine.getStats().online).toBe(1);
+  });
 });

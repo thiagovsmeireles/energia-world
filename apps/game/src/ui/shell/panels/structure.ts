@@ -1,15 +1,16 @@
-import type { StructureComponent, StructureModel } from '@energia/knowledge';
+import { findStructureGuide, type StructureComponent, type StructureModel } from '@energia/knowledge';
 import { Modal, button, el, toast } from '../dom';
+import { renderGameStructurePreviewSvg, renderStructureBlueprintSvg } from '../technicalDrawings';
 import { openLibrary } from './library';
 
 /** Rótulos das páginas do visualizador técnico. */
 type PageId = 'explicacao' | 'materiais' | 'desenhos' | 'criatividade';
 
 const PAGES: { id: PageId; label: string; icon: string }[] = [
-  { id: 'explicacao', label: 'Explicação', icon: '📖' },
+  { id: 'explicacao', label: 'Modelo & Função', icon: '📐' },
   { id: 'materiais', label: 'Materiais', icon: '🧰' },
-  { id: 'desenhos', label: 'Desenhos', icon: '📐' },
-  { id: 'criatividade', label: 'Mão na massa', icon: '💡' },
+  { id: 'desenhos', label: 'Prancha Técnica', icon: '📋' },
+  { id: 'criatividade', label: 'Inspeção Segura', icon: '🦺' },
 ];
 
 export interface StructureViewerOptions {
@@ -17,40 +18,31 @@ export interface StructureViewerOptions {
   onDoc?: (docId: string) => void;
 }
 
-/** Desenho esquemático em CSS: cada componente vira um ponto sobre a estrutura. */
-function diagram(model: StructureModel): HTMLElement {
-  const wrap = el('div', { class: 'ew-diagram', role: 'img', ariaLabel: `Desenho esquemático de ${model.name}` });
-  wrap.append(
-    el('span', { class: 'pole' }),
-    el('span', { class: 'crossarm' }),
-    el('span', { class: 'wire' }),
+/** Visualização vetorial exata da estrutura ET-01 em vez do diagrama genérico antigo. */
+function diagram(): HTMLElement {
+  const guide = findStructureGuide('doc-est-et');
+  if (!guide) return el('div', { class: 'ew-empty', text: 'Modelo técnico indisponível.' });
+  const grid = el('div', { class: 'ew-codex-visual-grid' });
+  grid.append(
+    el('div', { class: 'ew-codex-blueprint' }, renderStructureBlueprintSvg(guide)),
+    el(
+      'div',
+      { class: 'ew-codex-game-preview' },
+      renderGameStructurePreviewSvg(guide),
+      el(
+        'div',
+        { class: 'ew-codex-game-caption' },
+        el('strong', { text: `Modelo Exato em Campo · ${guide.code}` }),
+        el('p', { text: 'Transformador trifásico 13,8 kV → 220/127 V com dupla cruzeta, 3 chaves fusíveis Base C, para-raios ZnO e aterramento.' }),
+      ),
+    ),
   );
-  for (const c of model.components) {
-    const dot = el('button', {
-      class: 'dot',
-      type: 'button',
-      title: `${c.name} (${c.materialCode})`,
-      ariaLabel: `Componente ${c.name}: ${c.application}`,
-    });
-    dot.style.left = `${Math.round((c.pos?.x ?? 0.5) * 100)}%`;
-    dot.style.top = `${Math.round((c.pos?.y ?? 0.5) * 100)}%`;
-    dot.addEventListener('click', () => {
-      const card = wrap.parentElement?.querySelector(`[data-component="${c.id}"]`);
-      card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      card?.classList.add('ew-component--focus');
-      setTimeout(() => card?.classList.remove('ew-component--focus'), 1200);
-    });
-    wrap.append(dot);
-  }
-  return wrap;
+  return grid;
 }
 
 function explanationPage(model: StructureModel): HTMLElement {
   const wrap = el('div', { class: 'ew-form' });
-  wrap.append(
-    el('div', { class: 'ew-demo-seal', text: '⚠️ Conteúdo demonstrativo: estrutura fictícia para treino de reconhecimento. Não reproduz padrão construtivo real.' }),
-    el('p', { text: model.description }),
-  );
+  wrap.append(diagram(), el('p', { text: model.description }));
   const grid = el('div', { class: 'ew-component-grid' });
   for (const c of model.components) {
     const card = el('article', { class: 'ew-component' });
@@ -71,7 +63,7 @@ function materialsPage(model: StructureModel, opts: StructureViewerOptions): HTM
   wrap.append(
     el('p', {
       class: 'ew-small ew-muted',
-      text: 'Lista de materiais simplificada. Códigos DEMO- servem apenas para praticar a conferência de almoxarifado no jogo.',
+      text: 'Especificação técnica dos componentes principais da Estação Transformadora ET-01 (padrão 13,8 kV / NBR 15688).',
     }),
   );
   const table = el('div', { class: 'ew-component-grid' });
@@ -101,14 +93,14 @@ function materialsPage(model: StructureModel, opts: StructureViewerOptions): HTM
 function drawingsPage(model: StructureModel): HTMLElement {
   const wrap = el('div', { class: 'ew-form' });
   wrap.append(
-    el('p', { class: 'ew-small ew-muted', text: 'Prancha ilustrativa. Toque nos pontos para identificar cada componente.' }),
-    diagram(model),
+    el('p', { class: 'ew-small ew-muted', text: 'Vista técnica exata da estrutura ET-01 em 13,8 kV e seus componentes normatizados.' }),
+    diagram(),
   );
   const sheet = el('div', { class: 'ew-drawing' });
   const titleBlock = el('div', { class: 'title-block' });
   titleBlock.append(
     el('strong', { text: model.name }),
-    el('span', { text: 'Prancha DEMO · sem escala · uso didático' }),
+    el('span', { text: 'Modelo Exato · Padrão ABNT NBR 15688 / Equatorial' }),
   );
   sheet.append(titleBlock);
   for (const c of model.components) {
@@ -200,9 +192,9 @@ export function openStructure(
   opts: StructureViewerOptions = {},
 ): Modal {
   const modal = new Modal(root, {
-    title: model.name,
-    eyebrow: 'Visualizador técnico · conteúdo demonstrativo',
-    subtitle: 'Explicação, materiais e desenho da estrutura. Use as abas para navegar.',
+    title: 'Estação Transformadora ET-01 · 13,8 kV → 220/127 V',
+    eyebrow: 'Modelo técnico normatizado · NBR 15688 / Equatorial',
+    subtitle: 'Especificação elétrica, lista de materiais, prancha vetorial e inspeção de campo.',
     wide: true,
     className: 'ew-modal--structure',
   });

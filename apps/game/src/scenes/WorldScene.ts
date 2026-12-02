@@ -1,5 +1,13 @@
 import Phaser from 'phaser';
-import { NPCS, TILE_SIZE, buildAllMaps, resolvePoleMeta, type MapObject, type PoleMeta } from '@energia/game-core';
+import {
+  NPCS,
+  TILE_SIZE,
+  VILA_RALLY_CHECKPOINTS,
+  buildAllMaps,
+  resolvePoleMeta,
+  type MapObject,
+  type PoleMeta,
+} from '@energia/game-core';
 import type { CharacterAppearance, Direction, RegionId } from '@energia/shared';
 import { audio } from '../audio/AudioService';
 import { buildCollision, footRect, type CollisionMap } from '../core/collision';
@@ -13,6 +21,7 @@ import { session } from '../core/session';
 import { sanitizeAppearance } from '@energia/game-core';
 import { testHooksEnabled } from '../core/config';
 import { installTestHooks } from '../core/testHooks';
+import { computeStickDriveInput, type VehicleInput } from '../core/vehiclePhysics';
 import { vitals } from '../core/vitals';
 import type { OneShot } from '../world/CharacterActor';
 import { Lighting } from '../world/Lighting';
@@ -50,11 +59,15 @@ export function loadRegionData(scene: Phaser.Scene, id: RegionId): RegionData {
   return parseRegion(id, override ?? buildAllMaps()[id]);
 }
 
-export function zoomFor(height: number): number {
-  return Math.max(2, Math.floor(height / 340));
+export function zoomFor(height: number, width?: number, driving = false): number {
+  const w = width ?? 1280;
+  if (w >= 900 && height >= 600) return Math.max(2, Math.floor(height / 340));
+  const minSpan = driving ? 380 : 290;
+  return Math.max(1.0, Math.min(1.85, Number(Math.min(w / minSpan, height / minSpan).toFixed(2))));
 }
 
 export class WorldScene extends Phaser.Scene {
+  private static pendingRallyStart: { official: boolean; windowKey: string } | null = null;
   readonly sceneKind = 'world' as const;
   region!: RegionData;
   collision!: CollisionMap;
@@ -83,6 +96,10 @@ export class WorldScene extends Phaser.Scene {
   private lastEmit = { x: -1, y: -1, moving: false, vKey: '', t: 0 };
   private minimapTimer = 0;
   private arrivedAt = 0;
+  private lastLayoutZoom = 0;
+  private rally: { active: boolean; idx: number; startedAt: number; official: boolean; windowKey: string } | null = null;
+  private rallyGfx: Phaser.GameObjects.Graphics | null = null;
+  private rallyHudEl: HTMLDivElement | null = null;
   private unsubscribe: (() => void)[] = [];
 
   readonly remote = {
@@ -152,7 +169,18 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.remotePlayers = new RemotePlayers(this);
-    this.vehicles = new VehicleSystem(this, this.region, this.collision, this.solids, () => this.onPassengerAction());
+    this.vehicles = new VehicleSystem(
+      this,
+      this.region,
+      this.collision,
+      this.solids,
+      () => this.onPassengerAction(),
+      () => {
+        if (!this.touchControls) return;
+        const next = this.touchControls.toggleDriveMode();
+        this.vehicles.setTouchDriveMode(next);
+      },
+    );
     this.vehicles.attachPlayer(this.player, [...this.npcs]);
     if (this.initData.carryVehicle) {
       this.vehicles.spawnAndEnterCarried(this.initData.carryVehicle, startPos, spawnName);
@@ -162,7 +190,9 @@ export class WorldScene extends Phaser.Scene {
     // câmera
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.region.widthPx, this.region.heightPx);
-    cam.setZoom(zoomFor(this.scale.height));
+    const initialZoom = zoomFor(this.scale.height, this.scale.width, this.vehicles.isDriving());
+    this.lastLayoutZoom = initialZoom;
+    cam.setZoom(initialZoom);
     const camFocus = this.vehicles.focus() ?? startPos;
     cam.centerOn(camFocus.x, camFocus.y);
     if (!this.vehicles.isDriving()) {
@@ -191,6 +221,9 @@ export class WorldScene extends Phaser.Scene {
     // HUD de mundo (DOM)
     const root = document.getElementById('ui-root') ?? document.body;
     this.touchControls = new TouchControls(root, () => this.performInteraction());
+    this.touchControls.setDrivingMode(this.vehicles.isDriving());
+    this.vehicles.setTouchDriveMode(this.touchControls.getDriveMode());
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('ew-driving', this.vehicles.isInAnyVehicle());
     this.minimap = new Minimap(root);
     this.minimap.setRegion(this.region, meta);
     if (!this.initData.returnPos && !this.initData.carryVehicle) showRegionBanner(root, meta.name, meta.subtitle);
@@ -224,7 +257,22 @@ export class WorldScene extends Phaser.Scene {
         this.say('player', 'Exaustão! Indo para o Consultório Médico...', 2400);
         this.enterBuilding('consultorio', 'Consultório Médico', 20 * TILE_SIZE, 9 * TILE_SIZE);
       }),
+      gameEvents.on('tournament:start-race', ({ official, windowKey }) => {
+        if (this.transitioning) return;
+        if (this.region.id !== 'vila') {
+          WorldScene.pendingRallyStart = { official, windowKey };
+          this.changeRegion('vila', 'default');
+          return;
+        }
+        this.startRallyRace(official, windowKey);
+      }),
     );
+
+    if (id === 'vila' && WorldScene.pendingRallyStart) {
+      const pending = WorldScene.pendingRallyStart;
+      WorldScene.pendingRallyStart = null;
+      this.time.delayedCall(200, () => this.startRallyRace(pending.official, pending.windowKey));
+    }
 
     cam.fadeIn(350, 10, 20, 28);
     this.arrivedAt = this.time.now;
@@ -246,12 +294,15 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private onResize = (size: Phaser.Structs.Size) => {
-    const z = zoomFor(size.height);
+    const z = zoomFor(size.height, size.width, this.vehicles?.isDriving() ?? false);
+    this.lastLayoutZoom = z;
     this.cameras.main.setZoom(z);
     this.lighting.layout(size.width, size.height, z);
   };
 
   private teardown() {
+    this.stopRally(false);
+    if (typeof document !== 'undefined') document.documentElement.classList.remove('ew-driving');
     this.scale.off('resize', this.onResize, this);
     gameApi.registerWorld(null);
     audio.stopEngine();
@@ -491,6 +542,26 @@ export class WorldScene extends Phaser.Scene {
     const driving = this.vehicles.isDriving();
     const riding = this.vehicles.isRidingRemote();
     const inVehicle = driving || riding;
+    this.touchControls?.setDrivingMode(driving);
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('ew-driving', inVehicle);
+
+    const targetZoom = zoomFor(this.scale.height, this.scale.width, driving);
+    const curZoom = this.cameras.main.zoom;
+    if (Math.abs(targetZoom - curZoom) > 0.01) {
+      const nextZoom = curZoom + (targetZoom - curZoom) * Math.min(1, (delta / 1000) * 6);
+      if (Math.abs(targetZoom - nextZoom) <= 0.015) {
+        this.cameras.main.setZoom(targetZoom);
+        this.lastLayoutZoom = targetZoom;
+        this.lighting.layout(this.scale.width, this.scale.height, targetZoom);
+      } else {
+        this.cameras.main.setZoom(nextZoom);
+        if (Math.abs(nextZoom - this.lastLayoutZoom) > 0.04) {
+          this.lastLayoutZoom = nextZoom;
+          this.lighting.layout(this.scale.width, this.scale.height, nextZoom);
+        }
+      }
+    }
+
     const locked = this.locks.size > 0 || this.transitioning;
     const physical = readKeys(this.keys);
     const touch = this.touchControls?.read();
@@ -505,6 +576,32 @@ export class WorldScene extends Phaser.Scene {
       : physical;
 
     if (driving) {
+      const physicalMoving = physical.up || physical.down || physical.left || physical.right;
+      let directInput: VehicleInput | undefined;
+      if (!physicalMoving && touch && !locked) {
+        if (touch.driveMode === 'stick') {
+          const mag = Math.hypot(touch.analog.x, touch.analog.y);
+          if (mag >= 0.18 || touch.gas || touch.brake) {
+            directInput = computeStickDriveInput(
+              this.vehicles.angle(),
+              touch.analog.x,
+              touch.analog.y,
+              this.vehicles.forwardSpeed(),
+              touch.brake,
+              touch.gas,
+            );
+          }
+        } else if (touch.gas || touch.brake || touch.steerLeft || touch.steerRight) {
+          directInput = {
+            accelerate: touch.gas,
+            brakeReverse: touch.brake,
+            steerLeft: touch.steerLeft,
+            steerRight: touch.steerRight,
+            handbrake: false,
+            lowSpeedAssist: true,
+          };
+        }
+      }
       const bodyRect = this.vehicles.activeBodyRect();
       const posNow = this.vehicles.focus() ?? { x: this.player.x, y: this.player.y };
       const nearPortal = findTriggeredPortal(posNow, bodyRect, this.region.byType.portal, true) !== null;
@@ -512,6 +609,7 @@ export class WorldScene extends Phaser.Scene {
         handbrake: keys.run,
         wet: this.rain !== null,
         nearPortal,
+        directInput,
       });
     } else if (riding) {
       const driverId = this.vehicles.currentRideDriverId();
@@ -572,6 +670,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.emitMoved(time);
+    this.updateRally(time, fx.x, fx.y);
     this.minimapTimer -= delta;
     if (this.minimapTimer <= 0) {
       this.minimapTimer = 100;
@@ -771,6 +870,102 @@ export class WorldScene extends Phaser.Scene {
     if (this.locks.size > 0) this.input.keyboard?.resetKeys();
     this.touchControls?.setEnabled(this.locks.size === 0 && !this.transitioning);
     gameEvents.emit('input:lock-changed', { locked: this.locks.size > 0, reasons: [...this.locks] });
+  }
+
+  private startRallyRace(official: boolean, windowKey: string) {
+    if (this.region.id !== 'vila') return;
+    if (!this.vehicles.isDriving()) {
+      if (this.vehicles.isRidingRemote()) this.vehicles.exit(true);
+      this.vehicles.enter('caminhonete');
+    }
+    this.vehicles.positionActiveVehicle(28 * TILE_SIZE, 23 * TILE_SIZE, Math.PI / 2);
+    this.rally = { active: true, idx: 0, startedAt: performance.now(), official, windowKey };
+    this.rallyGfx ??= this.add.graphics().setDepth(DEPTH.prompt - 2);
+    if (!this.rallyHudEl && typeof document !== 'undefined') {
+      const root = document.getElementById('ui-root') ?? document.body;
+      this.rallyHudEl = document.createElement('div');
+      this.rallyHudEl.className = 'ew-rally-hud';
+      root.appendChild(this.rallyHudEl);
+    }
+    audio.play('interact');
+    this.say('player', '🚚 Largada do Rally! Siga pelos 6 checkpoints!', 2800);
+  }
+
+  private stopRally(notifyAbort = false) {
+    const cur = this.rally;
+    this.rally = null;
+    this.rallyGfx?.clear();
+    this.rallyHudEl?.remove();
+    this.rallyHudEl = null;
+    if (notifyAbort && cur) {
+      gameEvents.emit('tournament:race-finished', {
+        elapsedMs: 0,
+        score: 0,
+        official: cur.official,
+        windowKey: cur.windowKey,
+        aborted: true,
+      });
+    }
+  }
+
+  private updateRally(time: number, px: number, py: number) {
+    if (!this.rally || !this.rally.active) return;
+    const cp = VILA_RALLY_CHECKPOINTS[this.rally.idx];
+    if (!cp) return;
+
+    const tx = cp.tx * TILE_SIZE + TILE_SIZE / 2;
+    const ty = cp.ty * TILE_SIZE + TILE_SIZE / 2;
+    const dist = Math.hypot(tx - px, ty - py);
+    const elapsedMs = Math.max(0, performance.now() - this.rally.startedAt);
+
+    // Atualiza anel pulsante no checkpoint + seta de direção ao redor do veículo
+    if (this.rallyGfx) {
+      this.rallyGfx.clear();
+      const pulse = 30 + Math.sin(time * 0.009) * 6;
+      this.rallyGfx.lineStyle(4, 0xf2b705, 0.95).strokeCircle(tx, ty, pulse);
+      this.rallyGfx.fillStyle(0x2bb673, 0.25).fillCircle(tx, ty, 22);
+      const ang = Math.atan2(ty - py, tx - px);
+      const ax = px + Math.cos(ang) * 44;
+      const ay = py + Math.sin(ang) * 44;
+      const tipX = ax + Math.cos(ang) * 14;
+      const tipY = ay + Math.sin(ang) * 14;
+      const lX = ax + Math.cos(ang + 2.4) * 10;
+      const lY = ay + Math.sin(ang + 2.4) * 10;
+      const rX = ax + Math.cos(ang - 2.4) * 10;
+      const rY = ay + Math.sin(ang - 2.4) * 10;
+      this.rallyGfx.fillStyle(0xf2b705, 0.95).fillTriangle(tipX, tipY, lX, lY, rX, rY);
+    }
+
+    if (this.rallyHudEl) {
+      const sec = (elapsedMs / 1000).toFixed(1);
+      this.rallyHudEl.innerHTML = '';
+      const txtSpan = document.createElement('span');
+      txtSpan.textContent = `🚚 CP ${cp.index}/${VILA_RALLY_CHECKPOINTS.length} (${cp.label}) · ${sec}s`;
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = 'Cancelar';
+      cancelBtn.onclick = () => this.stopRally(true);
+      this.rallyHudEl.append(txtSpan, cancelBtn);
+    }
+
+    if (dist <= 78) {
+      this.rally.idx++;
+      if (this.rally.idx >= VILA_RALLY_CHECKPOINTS.length) {
+        const score = Math.max(300, Math.round(2500 - elapsedMs / 40));
+        const result = {
+          elapsedMs: Math.round(elapsedMs),
+          score,
+          official: this.rally.official,
+          windowKey: this.rally.windowKey,
+        };
+        this.stopRally(false);
+        gameEvents.emit('tournament:race-finished', result);
+      } else {
+        audio.play('success');
+        const nextCp = VILA_RALLY_CHECKPOINTS[this.rally.idx]!;
+        this.say('player', `✓ CP ${cp.index}/6! Próximo: ${nextCp.label}`, 1600);
+      }
+    }
   }
 
   playAnim(anim: OneShot, ms = 0) {

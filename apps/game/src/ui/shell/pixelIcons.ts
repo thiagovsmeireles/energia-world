@@ -20,6 +20,7 @@ export type PixelIconName =
   | 'check'
   | 'book'
   | 'list'
+  | 'trophy'
   | ExtraIconName;
 
 type RectDef = [x: number, y: number, w: number, h: number, fill: string];
@@ -51,6 +52,18 @@ const SPRITES: Record<PixelIconName, RectDef[]> = {
     [6, 6, 4, 1, WOOD],
     [6, 8, 4, 1, WOOD],
     [6, 10, 3, 1, GREEN],
+  ],
+  trophy: [
+    [4, 2, 8, 7, INK],
+    [2, 3, 12, 4, INK],
+    [5, 3, 6, 5, GOLD],
+    [3, 4, 2, 2, GOLD_HI],
+    [11, 4, 2, 2, GOLD_HI],
+    [6, 3, 2, 4, CREAM],
+    [7, 9, 2, 3, INK],
+    [7, 9, 2, 2, GOLD],
+    [4, 12, 8, 2, INK],
+    [5, 12, 6, 1, WOOD_LT],
   ],
   library: [
     [2, 2, 12, 12, INK],

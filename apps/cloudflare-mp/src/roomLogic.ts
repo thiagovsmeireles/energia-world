@@ -6,15 +6,19 @@ import {
   sanitizeNickname,
   type CfDirection,
   type CfRegionId,
+  type CfTournamentGameId,
   type ChatMessageSnapshot,
   type ClientPacket,
   type RemotePlayerSnapshot,
   type RemoteVehicleSnapshot,
   type ServerPacket,
+  type TournamentEntrySnapshot,
 } from './protocol';
 
 export interface SocketAttachment {
   id: string;
+  clientId: string;
+  lastSeen: number;
   nickname: string;
   appearanceJson: string;
   region: CfRegionId;
@@ -39,9 +43,33 @@ export interface HistoryStore {
   append(msg: ChatMessageSnapshot): void;
 }
 
+export interface TournamentStore {
+  list(windowKey: string): TournamentEntrySnapshot[];
+  upsert(entry: TournamentEntrySnapshot): TournamentEntrySnapshot[];
+}
+
+function createNoopTournamentStore(): TournamentStore {
+  const rows: TournamentEntrySnapshot[] = [];
+  return {
+    list: (windowKey) => rows.filter((r) => r.windowKey === windowKey).sort((a, b) => b.score - a.score || a.timeMs - b.timeMs),
+    upsert: (entry) => {
+      const idx = rows.findIndex((r) => r.windowKey === entry.windowKey && r.gameId === entry.gameId && r.playerId === entry.playerId);
+      if (idx >= 0) {
+        const cur = rows[idx]!;
+        if (entry.score > cur.score || (entry.score === cur.score && entry.timeMs < cur.timeMs)) rows[idx] = entry;
+      } else {
+        rows.push(entry);
+      }
+      return rows.filter((r) => r.windowKey === entry.windowKey).sort((a, b) => b.score - a.score || a.timeMs - b.timeMs);
+    },
+  };
+}
+
 const MAX_APPEARANCE_LEN = 2048;
 const RATE_WINDOW_MS = 10_000;
 const RATE_LIMIT_MAX = 8;
+const STALE_TIMEOUT_MS = 65_000;
+const NICK_DEDUPE_IDLE_MS = 15_000;
 
 const BAD_WORDS = [
   'porra',
@@ -110,13 +138,20 @@ function sanitizeVehicle(raw: unknown): RemoteVehicleSnapshot | null {
   return { id, angle, role, seat, ...(driverId ? { driverId } : {}) };
 }
 
-function readAttachment(ws: ManagedSocket): SocketAttachment | null {
+function sanitizeClientId(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/[^a-zA-Z0-9_.:-]+/g, '').slice(0, 48);
+}
+
+function readAttachment(ws: ManagedSocket, fallbackNow = 0): SocketAttachment | null {
   const raw = ws.deserializeAttachment();
   if (!raw || typeof raw !== 'object') return null;
   const a = raw as Partial<SocketAttachment>;
   if (typeof a.id !== 'string' || !a.id) return null;
   return {
     id: a.id,
+    clientId: sanitizeClientId(a.clientId) || a.id,
+    lastSeen: typeof a.lastSeen === 'number' && Number.isFinite(a.lastSeen) ? a.lastSeen : fallbackNow,
     nickname: sanitizeNickname(a.nickname),
     appearanceJson: typeof a.appearanceJson === 'string' ? a.appearanceJson : '{}',
     region: isValidRegion(a.region) ? a.region : 'vila',
@@ -150,17 +185,25 @@ function toSnapshot(att: SocketAttachment): RemotePlayerSnapshot {
  * fica salvo em `serializeAttachment` (por socket) e `HistoryStore` (SQLite no DO).
  */
 export class RoomEngine {
+  private readonly tournaments: TournamentStore;
+
   constructor(
     private readonly roomName: string,
     private readonly getSockets: () => ManagedSocket[],
     private readonly history: HistoryStore,
     private readonly now: () => number = () => Date.now(),
     private readonly nextId: () => string = () => crypto.randomUUID().slice(0, 12),
-  ) {}
+    tournaments?: TournamentStore,
+  ) {
+    this.tournaments = tournaments ?? createNoopTournamentStore();
+  }
 
   onConnect(ws: ManagedSocket): SocketAttachment {
+    const id = this.nextId();
     const att: SocketAttachment = {
-      id: this.nextId(),
+      id,
+      clientId: id,
+      lastSeen: this.now(),
       nickname: 'Colega',
       appearanceJson: '{}',
       region: 'vila',
@@ -178,7 +221,13 @@ export class RoomEngine {
 
   onMessage(ws: ManagedSocket, raw: string | ArrayBuffer): void {
     if (typeof raw !== 'string') return;
+    const tNow = this.now();
     if (raw === 'ping') {
+      const existing = readAttachment(ws, tNow);
+      if (existing) {
+        existing.lastSeen = tNow;
+        ws.serializeAttachment(existing);
+      }
       this.send(ws, { t: 'pong' });
       return;
     }
@@ -192,14 +241,24 @@ export class RoomEngine {
     if (!pkt || typeof pkt !== 'object' || typeof pkt.t !== 'string') return;
 
     if (pkt.t === 'ping') {
+      const existing = readAttachment(ws, tNow);
+      if (existing) {
+        existing.lastSeen = tNow;
+        ws.serializeAttachment(existing);
+      }
+      this.pruneStaleSockets(ws);
       this.send(ws, { t: 'pong' });
       return;
     }
 
-    const att = readAttachment(ws) ?? this.onConnect(ws);
+    const att = readAttachment(ws, tNow) ?? this.onConnect(ws);
+    att.lastSeen = tNow;
 
     if (pkt.t === 'hello') {
+      this.pruneStaleSockets(ws);
       const wasJoined = att.joined;
+      const reqClientId = sanitizeClientId(pkt.clientId);
+      if (reqClientId) att.clientId = reqClientId;
       att.nickname = sanitizeNickname(pkt.nickname);
       att.appearanceJson = sanitizeAppearanceJson(pkt.appearanceJson, att.appearanceJson);
       att.region = isValidRegion(pkt.region) ? pkt.region : 'vila';
@@ -210,6 +269,24 @@ export class RoomEngine {
       att.vehicle = pkt.vehicle !== undefined ? sanitizeVehicle(pkt.vehicle) : att.vehicle;
       att.joined = true;
       ws.serializeAttachment(att);
+
+      // Deduplica sessões anteriores do mesmo cliente (ou apelido fantasma ocioso) antes do welcome
+      const nickLower = att.nickname.toLowerCase();
+      for (const peer of this.joinedEntries(ws)) {
+        const sameClient = Boolean(reqClientId && peer.att.clientId === reqClientId);
+        const idleGhostSameNick = peer.att.nickname.toLowerCase() === nickLower && tNow - peer.att.lastSeen > NICK_DEDUPE_IDLE_MS;
+        if (sameClient || idleGhostSameNick) {
+          peer.att.joined = false;
+          peer.ws.serializeAttachment(peer.att);
+          try {
+            peer.ws.close(4001, 'replaced');
+          } catch {
+            /* já fechado */
+          }
+          const leftTotal = this.joinedEntries(peer.ws).length;
+          this.broadcastOthers(peer.ws, { t: 'leave', id: peer.att.id, totalInRoom: leftTotal });
+        }
+      }
 
       const joinedPeers = this.joinedEntries(ws);
       const totalInRoom = joinedPeers.length + 1;
@@ -332,6 +409,46 @@ export class RoomEngine {
         if (channel === 'sala' && peer.att.region !== att.region) continue;
         this.send(peer.ws, payload);
       }
+      return;
+    }
+
+    if (pkt.t === 'tournament_sync') {
+      const windowKey =
+        typeof pkt.windowKey === 'string' && pkt.windowKey.trim()
+          ? pkt.windowKey.trim().slice(0, 32)
+          : new Date(this.now()).toISOString().slice(0, 10) + '-treino';
+      this.send(ws, { t: 'tournament_board', windowKey, entries: this.tournaments.list(windowKey) });
+      return;
+    }
+
+    if (pkt.t === 'tournament_score') {
+      const validGames: CfTournamentGameId[] = ['estruturas', 'manutencao', 'corrida'];
+      if (!validGames.includes(pkt.gameId)) return;
+      const windowKey = typeof pkt.windowKey === 'string' && pkt.windowKey.trim()
+        ? pkt.windowKey.trim().slice(0, 32)
+        : new Date(this.now()).toISOString().slice(0, 10) + '-treino';
+      const score = typeof pkt.score === 'number' && Number.isFinite(pkt.score) ? Math.max(0, Math.min(50_000, Math.round(pkt.score))) : 0;
+      const timeMs = typeof pkt.timeMs === 'number' && Number.isFinite(pkt.timeMs) ? Math.max(0, Math.min(600_000, Math.round(pkt.timeMs))) : 0;
+      const entry: TournamentEntrySnapshot = {
+        playerId: att.id,
+        nickname: att.nickname,
+        gameId: pkt.gameId,
+        windowKey,
+        score,
+        timeMs,
+        official: Boolean(pkt.official),
+        updatedAt: this.now(),
+      };
+      const entries = this.tournaments.upsert(entry);
+      const boardPkt: ServerPacket = { t: 'tournament_board', windowKey, entries };
+      for (const peer of this.joinedEntries()) this.send(peer.ws, boardPkt);
+      const gameLabel = pkt.gameId === 'estruturas' ? 'Estruturas' : pkt.gameId === 'manutencao' ? 'Manutenção' : 'Rally da Vila';
+      const note: ServerPacket = {
+        t: 'system',
+        kind: 'info',
+        text: `🏆 [Torneio] ${att.nickname} marcou ${score} pts em ${gameLabel}!`,
+      };
+      for (const peer of this.joinedEntries()) this.send(peer.ws, note);
     }
   }
 
@@ -352,6 +469,7 @@ export class RoomEngine {
   }
 
   getStats(): { room: string; online: number; byRegion: Record<string, number> } {
+    this.pruneStaleSockets();
     const byRegion: Record<string, number> = {};
     const entries = this.joinedEntries();
     for (const e of entries) {
@@ -360,11 +478,32 @@ export class RoomEngine {
     return { room: this.roomName, online: entries.length, byRegion };
   }
 
-  private joinedEntries(exclude?: ManagedSocket): { ws: ManagedSocket; att: SocketAttachment }[] {
-    const out: { ws: ManagedSocket; att: SocketAttachment }[] = [];
+  private pruneStaleSockets(exclude?: ManagedSocket): void {
+    const tNow = this.now();
     for (const ws of this.getSockets()) {
       if (ws === exclude) continue;
-      const att = readAttachment(ws);
+      const att = readAttachment(ws, tNow);
+      if (!att || !att.joined) continue;
+      if (tNow - att.lastSeen > STALE_TIMEOUT_MS) {
+        att.joined = false;
+        ws.serializeAttachment(att);
+        try {
+          ws.close(4000, 'stale');
+        } catch {
+          /* já fechado */
+        }
+        const totalInRoom = this.joinedEntries(ws).length;
+        this.broadcastOthers(ws, { t: 'leave', id: att.id, totalInRoom });
+      }
+    }
+  }
+
+  private joinedEntries(exclude?: ManagedSocket): { ws: ManagedSocket; att: SocketAttachment }[] {
+    const out: { ws: ManagedSocket; att: SocketAttachment }[] = [];
+    const tNow = this.now();
+    for (const ws of this.getSockets()) {
+      if (ws === exclude) continue;
+      const att = readAttachment(ws, tNow);
       if (att && att.joined) out.push({ ws, att });
     }
     return out;

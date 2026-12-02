@@ -95,7 +95,7 @@ export function openPoleMaintenanceModal(root: HTMLElement, info: PoleInspectPay
           'div',
           { class: 'ew-codex-game-preview' },
           renderGameStructurePreviewSvg(strGuide),
-          el('div', { class: 'ew-codex-game-caption' }, el('strong', { text: 'No mapa:' }), el('p', { text: strGuide.gameVisual })),
+          el('div', { class: 'ew-codex-game-caption' }, el('strong', { text: `Modelo Exato em Campo · ${strGuide.code}` }), el('p', { text: strGuide.gameVisual })),
         ),
       );
       stage.append(visualGrid);

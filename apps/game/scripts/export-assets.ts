@@ -33,7 +33,7 @@ function writeFile(rel: string, data: Buffer | string) {
 for (const spec of buildManifest()) writeFile(spec.file, rasterToPng(spec.generate()));
 
 const maps = buildAllMaps();
-for (const [region, map] of Object.entries(maps)) writeFile(`maps/${region}.json`, JSON.stringify(map, null, 2) + '\n');
+for (const [region, map] of Object.entries(maps)) writeFile(`maps/${region}.json`, JSON.stringify(map) + '\n');
 
 fs.mkdirSync(path.join(assetsDir, 'audio'), { recursive: true });
 const readme = path.join(assetsDir, 'audio', 'README.txt');

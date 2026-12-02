@@ -118,32 +118,82 @@ function groundShadow(r: Raster, bx: number, by: number, len: number) {
   shadowEllipse(r, bx, by, 8, 3, SHADOW);
 }
 
-export function generatePole(kind: 'normal' | 'trafo'): MemoryRaster {
+export type PoleVisualVariant = 'normal' | 'anchor' | 'beco' | 'mono' | 'compacta' | 'bt' | 'trafo' | 'estai';
+
+export function generatePoleVariant(variant: PoleVisualVariant): MemoryRaster {
   const r = createRaster(POLE_W, POLE_H);
   const { x: cx, y: base } = POLE_BASE;
   groundShadow(r, cx, base, 30);
-  shaft(r, cx, 22, base, 8);
+  shaft(r, cx, variant === 'mono' || variant === 'bt' ? 28 : 22, base, 8);
   rect(r, cx - 6, base - 1, 13, 2, CONC[1]!); // sapata
-  paintCrossarm(r, cx, 24, 46);
-  // isoladores de pino (3 fases)
-  paintInsulator(r, cx, 13);
-  paintInsulator(r, cx - 20, 17);
-  paintInsulator(r, cx + 20, 17);
+
+  if (variant === 'mono') {
+    paintInsulator(r, cx, 16);
+  } else if (variant === 'compacta') {
+    // Braço C metálico + espaçador losangular protegido
+    rect(r, cx - 4, 24, 9, 6, STEEL[2]!);
+    rect(r, cx + 2, 25, 16, 4, STEEL[3]!);
+    rect(r, cx + 15, 25, 4, 22, STEEL[2]!);
+    line(r, cx + 17, 30, cx + 24, 41, PORC[3]!);
+    line(r, cx + 24, 41, cx + 17, 52, PORC[3]!);
+    line(r, cx + 17, 52, cx + 10, 41, PORC[3]!);
+    line(r, cx + 10, 41, cx + 17, 30, PORC[3]!);
+    rect(r, cx + 11, 40, 3, 3, INK);
+    rect(r, cx + 22, 40, 3, 3, INK);
+    rect(r, cx + 16, 48, 3, 3, INK);
+  } else if (variant === 'bt') {
+    // Armação secundária na metade do poste para cabo multiplexado
+    rect(r, cx - 6, 48, 13, 5, STEEL[2]!);
+    rect(r, cx - 8, 50, 17, 3, INK);
+    line(r, cx - 4, 53, cx - 4, base - 4, hex('#6a7a52'));
+  } else if (variant === 'estai') {
+    rect(r, cx - 5, 28, 11, 5, STEEL[2]!);
+    line(r, cx - 4, 30, 8, base - 2, STEEL[3]!);
+    line(r, 17, base - 20, 8, base - 2, BRAND_COLORS.yellow);
+    rect(r, 18, base - 46, 5, 4, hex('#d87f47'));
+  } else if (variant === 'beco') {
+    // Cruzeta deslocada para a direita (afastamento de fachada)
+    const bx = cx + 10;
+    rect(r, bx - 18, 24, 42, 5, WOOD[2]!);
+    rect(r, bx - 18, 24, 42, 1, WOOD[3]!);
+    line(r, cx + 3, 42, bx + 18, 29, STEEL[2]!);
+    rect(r, cx - 4, 23, 9, 6, STEEL[2]!);
+    paintInsulator(r, bx - 14, 15);
+    paintInsulator(r, bx + 4, 13);
+    paintInsulator(r, bx + 20, 17);
+  } else if (variant === 'anchor') {
+    // Dupla cruzeta com cadeias horizontais de ancoragem
+    paintCrossarm(r, cx, 22, 46);
+    paintCrossarm(r, cx, 27, 46);
+    for (const dx of [-18, 0, 18]) {
+      rect(r, cx + dx - 3, 18, 7, 4, PORC[3]!);
+      rect(r, cx + dx - 1, 20, 3, 2, DETAIL.copper);
+    }
+  } else {
+    paintCrossarm(r, cx, 24, 46);
+    paintInsulator(r, cx, 13);
+    paintInsulator(r, cx - 20, 17);
+    paintInsulator(r, cx + 20, 17);
+  }
+
   // identificação do poste
   rect(r, cx - 3, base - 38, 7, 8, BRAND_COLORS.yellow); rect(r, cx - 2, base - 36, 5, 1, INK); rect(r, cx - 2, base - 34, 3, 1, INK);
-  if (kind === 'trafo') {
-    // chave fusível pendurada na cruzeta, para-raios e transformador
+  if (variant === 'trafo') {
     paintFuse(r, cx + 16, 30);
     paintArrester(r, cx - 14, 36);
     paintTransformer(r, cx + 9, 52);
     line(r, cx + 4, 51, cx + 1, 30, INK); line(r, cx + 13, 51, cx + 18, 42, INK);
-    line(r, cx - 14, 47, cx - 14, base - 4, hex('#6a7a52')); // aterramento
-  } else {
-    rect(r, cx + 4, 40, 3, 6, RAMPS.metal[1]!); // eletroduto/placa
+    line(r, cx - 14, 47, cx - 14, base - 4, hex('#6a7a52'));
+  } else if (variant !== 'bt' && variant !== 'estai') {
+    rect(r, cx + 4, 40, 3, 6, RAMPS.metal[1]!);
     vline(r, cx + 4, 40, base - 10, RAMPS.metal[1]!);
   }
   outlineSilhouette(r, INK, undefined, 200);
   return r;
+}
+
+export function generatePole(kind: 'normal' | 'trafo'): MemoryRaster {
+  return generatePoleVariant(kind === 'trafo' ? 'trafo' : 'normal');
 }
 
 export function generateLamp(): MemoryRaster {
@@ -179,34 +229,37 @@ export const STRUCTURE_W = 112;
 export const STRUCTURE_H = 184;
 export const STRUCTURE_BASE = { x: 56, y: 172 };
 
-/** Estrutura demonstrativa A: poste com 2 cruzetas, isoladores, chaves fusíveis, para-raios e transformador. */
+/** Estação Transformadora Trifásica ET-01 em poste DT: cruzeta dupla MT, 3 fusíveis Base C, para-raios ZnO e trafo. */
 export function generateStructureA(): MemoryRaster {
   const r = createRaster(STRUCTURE_W, STRUCTURE_H);
   const { x: cx, y: base } = STRUCTURE_BASE;
-  // base de concreto com faixa de sinalização
-  disc(r, cx, base + 2, 38, 8, hex('#9d988d')); disc(r, cx, base + 1, 36, 7, hex('#b9b4a7'));
-  for (let i = -34; i < 34; i += 10) polygon(r, [[cx + i, base + 6], [cx + i + 5, base + 6], [cx + i + 8, base - 3], [cx + i + 3, base - 3]], withAlpha(BRAND_COLORS.yellow, 230));
-  disc(r, cx, base - 1, 22, 5, hex('#c9c4b7'));
-  polygon(r, [[cx - 4, base - 1], [cx + 4, base - 1], [cx + 52, base + 6], [cx + 42, base + 10], [cx + 8, base + 4]], withAlpha(hex('#0a1620'), 64));
-  shaft(r, cx, 20, base - 2, 10);
-  paintCrossarm(r, cx, 22, 60);
+  // Base de concreto limpa + calçada operacional sem faixas exageradas
+  disc(r, cx, base + 2, 28, 7, hex('#969187'));
+  disc(r, cx, base + 1, 25, 6, hex('#bdb7aa'));
+  polygon(r, [[cx - 4, base - 1], [cx + 4, base - 1], [cx + 50, base + 5], [cx + 42, base + 9], [cx + 8, base + 4]], withAlpha(hex('#0a1620'), 62));
+  // Fuste Duplo T robusto (600 daN)
+  shaft(r, cx, 20, base - 2, 11);
+  // Cruzeta MT superior + 3 isoladores de pino
+  paintCrossarm(r, cx, 22, 62);
   paintInsulator(r, cx, 10);
-  paintInsulator(r, cx - 26, 15);
-  paintInsulator(r, cx + 26, 15);
-  // segunda cruzeta (derivação) com chaves fusíveis
-  rect(r, cx - 24, 62, 48, 5, WOOD[2]!); rect(r, cx - 24, 62, 48, 1, WOOD[3]!); rect(r, cx - 24, 66, 48, 1, WOOD[1]!);
-  rect(r, cx - 5, 61, 11, 7, STEEL[2]!);
-  for (const dx of [-18, 0, 18]) paintFuse(r, cx + dx, 69, 1);
-  paintArrester(r, cx - 30, 52);
-  paintArrester(r, cx + 30, 52);
-  line(r, cx - 30, 64, cx - 30, base - 8, hex('#6a7a52'));
-  // transformador no poste (lado direito) e ligações
-  paintTransformer(r, cx + 22, 98);
-  paintTransformer(r, cx - 22, 98);
-  line(r, cx - 18, 97, cx - 16, 80, INK); line(r, cx + 26, 97, cx + 18, 80, INK);
-  // conduítes e placas
-  vline(r, cx + 5, 82, base - 10, RAMPS.metal[1]!);
-  rect(r, cx - 4, base - 44, 9, 10, BRAND_COLORS.yellow); rect(r, cx - 3, base - 42, 7, 1, INK); rect(r, cx - 3, base - 40, 5, 1, INK); rect(r, cx - 3, base - 38, 6, 1, INK);
+  paintInsulator(r, cx - 26, 14);
+  paintInsulator(r, cx + 26, 14);
+  // Segunda cruzeta de proteção com 3 chaves fusíveis Base C e 2 para-raios ZnO
+  paintCrossarm(r, cx, 56, 54);
+  for (const dx of [-18, -4, 18]) paintFuse(r, cx + dx, 63, 1);
+  paintArrester(r, cx - 26, 50);
+  paintArrester(r, cx + 26, 50);
+  // Transformador trifásico único realista acoplado no fuste com descida de aterramento contínua
+  paintTransformer(r, cx + 17, 94, 1);
+  line(r, cx + 10, 88, cx - 2, 74, INK);
+  line(r, cx + 24, 88, cx + 18, 76, INK);
+  line(r, cx - 10, 62, cx - 10, base - 6, hex('#5bd695'));
+  // Eletroduto BT e placa de identificação ET
+  vline(r, cx + 4, 82, base - 10, RAMPS.metal[1]!);
+  rect(r, cx - 4, base - 44, 9, 10, BRAND_COLORS.yellow);
+  rect(r, cx - 3, base - 42, 7, 1, INK);
+  rect(r, cx - 3, base - 40, 5, 1, INK);
+  rect(r, cx - 3, base - 38, 6, 1, INK);
   outlineSilhouette(r, INK, undefined, 200);
   return r;
 }

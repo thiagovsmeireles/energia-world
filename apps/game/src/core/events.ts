@@ -68,6 +68,15 @@ export interface GameEvents {
   'vitals:healed': { amount: number; reason: string; hp: number };
   'vitals:ate': { foodId: string; label: string; hunger: number; hp: number };
   'vitals:fainted': { reason: string };
+  'tournament:open': { tab?: 'arena' | 'ranking' };
+  'tournament:start-race': { official: boolean; windowKey: string };
+  'tournament:race-finished': {
+    elapsedMs: number;
+    score: number;
+    official: boolean;
+    windowKey: string;
+    aborted?: boolean;
+  };
 }
 
 export type GameEventName = keyof GameEvents;

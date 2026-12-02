@@ -20,6 +20,7 @@ import {
   resolveVehicleCollision,
   stepRealisticVehicle,
   surfaceForTile,
+  type VehicleInput,
   type VehiclePhysicsState,
 } from '../core/vehiclePhysics';
 import { DEPTH } from './depths';
@@ -112,6 +113,7 @@ export class VehicleSystem {
   private markTimer = 0;
   private hud: VehicleHud | null = null;
   private onPassengerAction?: () => void;
+  private onToggleDriveMode?: () => void;
 
   constructor(
     private scene: Phaser.Scene,
@@ -119,8 +121,10 @@ export class VehicleSystem {
     private collision: CollisionMap,
     private solids: Phaser.Physics.Arcade.StaticGroup,
     onPassengerAction?: () => void,
+    onToggleDriveMode?: () => void,
   ) {
     this.onPassengerAction = onPassengerAction;
+    this.onToggleDriveMode = onToggleDriveMode;
     this.marksGfx = scene.add.graphics().setDepth(DEPTH.ground + 15);
     this.lightsGfx = scene.add.graphics().setDepth(DEPTH.nameTag - 20);
     this.crewGfx = scene.add.graphics().setDepth(DEPTH.nameTag - 15);
@@ -134,6 +138,7 @@ export class VehicleSystem {
           if (this.onPassengerAction) this.onPassengerAction();
           else this.togglePassengers(this.npcPool);
         },
+        onToggleDriveMode: () => this.onToggleDriveMode?.(),
       });
     }
 
@@ -202,6 +207,8 @@ export class VehicleSystem {
     return Math.PI / 2;
   }
   isMoving() { return !!this.active && Math.hypot(this.active.phys.vx, this.active.phys.vy) > 4; }
+  forwardSpeed() { return this.active?.phys.forwardSpeed ?? 0; }
+  setTouchDriveMode(mode: 'stick' | 'pedals') { this.hud?.setDriveMode(mode); }
   focus(): { x: number; y: number } | null {
     if (this.active) return { x: this.active.sprite.x, y: this.active.sprite.y };
     if (this.remoteRide) return { x: this.remoteRide.x, y: this.remoteRide.y };
@@ -310,6 +317,24 @@ export class VehicleSystem {
     this.hud?.show(v.spec, v.passengers.map((p) => p.name));
     this.hud?.update(v.phys);
     gameEvents.emit('vehicle:enter', { vehicleId: v.id });
+  }
+
+  positionActiveVehicle(x: number, y: number, angle = Math.PI / 2) {
+    const v = this.active;
+    if (!v) return;
+    v.phys.vx = 0;
+    v.phys.vy = 0;
+    v.phys.forwardSpeed = 0;
+    v.phys.lateralSpeed = 0;
+    v.phys.gear = 'N';
+    v.phys.kmh = 0;
+    v.phys.angle = angle;
+    v.sprite.setPosition(x, y);
+    v.sprite.setRotation(angle);
+    const body = v.sprite.body as Phaser.Physics.Arcade.Body;
+    body.reset(x, y);
+    if (this.player) this.player.sprite.setPosition(x, y);
+    this.scene.cameras.main.centerOn(x, y);
   }
 
   /** Exporta veículo e passageiros ativos ao cruzar um portal de região. */
@@ -510,7 +535,12 @@ export class VehicleSystem {
   }
 
   /** Atualiza a física 2D realista do veículo ativo. */
-  drive(keys: DirKeys, locked: boolean, delta: number, opts: { handbrake?: boolean; wet?: boolean; nearPortal?: boolean } = {}) {
+  drive(
+    keys: DirKeys,
+    locked: boolean,
+    delta: number,
+    opts: { handbrake?: boolean; wet?: boolean; nearPortal?: boolean; directInput?: VehicleInput } = {},
+  ) {
     const v = this.active;
     if (!v) return;
     const dt = delta / 1000;
@@ -530,7 +560,7 @@ export class VehicleSystem {
       v.spec,
       locked
         ? { accelerate: false, brakeReverse: false, steerLeft: false, steerRight: false, handbrake: true }
-        : {
+        : opts.directInput ?? {
           accelerate: keys.up,
           brakeReverse: keys.down,
           steerLeft: keys.left,

@@ -62,11 +62,17 @@ describe('personagem', () => {
     const f = generateCharacterFrame(hacked, 'down', 'idle', 0);
     expect(countColor(f, helmetBaseColor(hacked))).toBeGreaterThan(15);
   });
-  it('cores de capacete mudam a arte', () => {
+  it('cores de capacete e gênero (masculino/feminino) geram artes distintas preservando EPI', () => {
     const a = generateCharacterFrame({ ...DEFAULT_APPEARANCE, helmet: 0 }, 'down', 'idle', 0);
     const b = generateCharacterFrame({ ...DEFAULT_APPEARANCE, helmet: 2 }, 'down', 'idle', 0);
     expect(Buffer.compare(Buffer.from(a.data), Buffer.from(b.data))).not.toBe(0);
     expect(PALETTES.helmet.length).toBe(5);
+
+    const masc = generateCharacterFrame({ ...DEFAULT_APPEARANCE, gender: 'masculino', hair: 5 }, 'down', 'idle', 0);
+    const fem = generateCharacterFrame({ ...DEFAULT_APPEARANCE, gender: 'feminino', hair: 5 }, 'down', 'idle', 0);
+    expect(Buffer.compare(Buffer.from(masc.data), Buffer.from(fem.data))).not.toBe(0);
+    expect(countColor(fem, helmetBaseColor(DEFAULT_APPEARANCE))).toBeGreaterThan(15);
+    expect(countColor(fem, bootsBaseColor(DEFAULT_APPEARANCE))).toBeGreaterThan(4);
   });
   it('mesma aparência gera exatamente a mesma arte (determinismo)', () => {
     const a = generateCharacterSheet(DEFAULT_APPEARANCE), b = generateCharacterSheet(DEFAULT_APPEARANCE);

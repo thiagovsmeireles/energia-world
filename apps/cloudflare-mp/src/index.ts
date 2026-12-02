@@ -3,9 +3,11 @@ import {
   MAX_HISTORY,
   isValidRegion,
   normalizeCfRoomCode,
+  type CfTournamentGameId,
   type ChatMessageSnapshot,
+  type TournamentEntrySnapshot,
 } from './protocol';
-import { RoomEngine, type HistoryStore, type ManagedSocket } from './roomLogic';
+import { RoomEngine, type HistoryStore, type ManagedSocket, type TournamentStore } from './roomLogic';
 
 export interface Env {
   WORLD_ROOM: DurableObjectNamespace;
@@ -47,6 +49,17 @@ export class WorldRoom extends DurableObject<Env> {
           text TEXT NOT NULL,
           at INTEGER NOT NULL,
           region TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS tournament_scores (
+          window_key TEXT NOT NULL,
+          game_id TEXT NOT NULL,
+          player_id TEXT NOT NULL,
+          nickname TEXT NOT NULL,
+          score INTEGER NOT NULL,
+          time_ms INTEGER NOT NULL,
+          official INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          PRIMARY KEY (window_key, game_id, player_id)
         );
       `);
       const metaRows = this.ctx.storage.sql
@@ -101,11 +114,71 @@ export class WorldRoom extends DurableObject<Env> {
     };
   }
 
+  private tournamentStore(): TournamentStore {
+    const queryList = (windowKey: string): TournamentEntrySnapshot[] =>
+      this.ctx.storage.sql
+        .exec<{
+          window_key: string;
+          game_id: string;
+          player_id: string;
+          nickname: string;
+          score: number;
+          time_ms: number;
+          official: number;
+          updated_at: number;
+        }>(
+          'SELECT window_key, game_id, player_id, nickname, score, time_ms, official, updated_at FROM tournament_scores WHERE window_key = ? ORDER BY score DESC, time_ms ASC LIMIT 60',
+          windowKey,
+        )
+        .toArray()
+        .map((r) => ({
+          windowKey: r.window_key,
+          gameId: (r.game_id === 'manutencao' || r.game_id === 'corrida' ? r.game_id : 'estruturas') as CfTournamentGameId,
+          playerId: r.player_id,
+          nickname: r.nickname,
+          score: r.score,
+          timeMs: r.time_ms,
+          official: r.official === 1,
+          updatedAt: r.updated_at,
+        }));
+
+    return {
+      list: queryList,
+      upsert: (entry) => {
+        const cur = this.ctx.storage.sql
+          .exec<{ score: number; time_ms: number }>(
+            'SELECT score, time_ms FROM tournament_scores WHERE window_key = ? AND game_id = ? AND player_id = ?',
+            entry.windowKey,
+            entry.gameId,
+            entry.playerId,
+          )
+          .toArray()[0];
+        if (!cur || entry.score > cur.score || (entry.score === cur.score && entry.timeMs < cur.time_ms)) {
+          this.ctx.storage.sql.exec(
+            'INSERT OR REPLACE INTO tournament_scores (window_key, game_id, player_id, nickname, score, time_ms, official, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            entry.windowKey,
+            entry.gameId,
+            entry.playerId,
+            entry.nickname,
+            entry.score,
+            entry.timeMs,
+            entry.official ? 1 : 0,
+            entry.updatedAt,
+          );
+        }
+        return queryList(entry.windowKey);
+      },
+    };
+  }
+
   private engine(): RoomEngine {
     return new RoomEngine(
       this.roomName,
       () => this.ctx.getWebSockets() as unknown as ManagedSocket[],
       this.historyStore(),
+      () => Date.now(),
+      () => crypto.randomUUID().slice(0, 12),
+      this.tournamentStore(),
     );
   }
 

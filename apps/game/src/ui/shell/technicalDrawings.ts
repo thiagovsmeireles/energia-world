@@ -492,91 +492,260 @@ export function renderStructureBlueprintSvg(guide: StructureGuide): SVGSVGElemen
   return svg;
 }
 
-/** Miniatura fiel à estética pixel-art do jogo mostrando como reconhecer a estrutura no mapa. */
+/** Modelo realista exato em campo de cada estrutura (NBR 15688 / Equatorial). */
 export function renderGameStructurePreviewSvg(guide: StructureGuide): SVGSVGElement {
-  const W = 180;
-  const H = 210;
-  const svg = makeRoot(W, H, 'ew-codex-svg-game', `Representação no mapa de ${guide.code}`, true);
+  const W = 240;
+  const H = 240;
+  const svg = makeRoot(W, H, 'ew-codex-svg-game', `Modelo exato em campo da estrutura ${guide.code}`);
+  const defs = svgEl('defs');
+  const skyGrad = svgEl('linearGradient', { id: `ewSky_${guide.code}`, x1: '0%', y1: '0%', x2: '0%', y2: '100%' },
+    svgEl('stop', { offset: '0%', 'stop-color': '#183f62' }),
+    svgEl('stop', { offset: '65%', 'stop-color': '#3b79a8' }),
+    svgEl('stop', { offset: '100%', 'stop-color': '#88b9dc' }),
+  );
+  const concreteGrad = svgEl('linearGradient', { id: `ewConc_${guide.code}`, x1: '0%', y1: '0%', x2: '100%', y2: '0%' },
+    svgEl('stop', { offset: '0%', 'stop-color': '#cfd8e0' }),
+    svgEl('stop', { offset: '45%', 'stop-color': '#9aa7b3' }),
+    svgEl('stop', { offset: '100%', 'stop-color': '#6e7c89' }),
+  );
+  defs.append(skyGrad, concreteGrad);
+  svg.append(defs);
 
-  // Céu/campo estilo Stardew do ENERGIA WORLD
+  // Fundo: céu graduado, nuvens sutis, calçada, meio-fio e gramado
   svg.append(
-    svgEl('rect', { x: 0, y: 0, width: W, height: 146, fill: '#2c5b7c' }),
-    svgEl('rect', { x: 0, y: 146, width: W, height: 64, fill: '#4e8a43' }),
-    svgEl('rect', { x: 0, y: 144, width: W, height: 4, fill: '#3c6e33' }),
+    svgEl('rect', { x: 0, y: 0, width: W, height: 170, fill: `url(#ewSky_${guide.code})` }),
+    svgEl('ellipse', { cx: 54, cy: 36, rx: 28, ry: 9, fill: 'rgba(255,255,255,0.22)' }),
+    svgEl('ellipse', { cx: 192, cy: 52, rx: 34, ry: 10, fill: 'rgba(255,255,255,0.18)' }),
+    svgEl('rect', { x: 0, y: 170, width: W, height: 70, fill: '#4f8545' }),
+    svgEl('rect', { x: 0, y: 176, width: W, height: 34, fill: '#b8b2a4' }),
+    svgEl('rect', { x: 0, y: 176, width: W, height: 3, fill: '#8e887a' }),
+    svgEl('rect', { x: 0, y: 208, width: W, height: 4, fill: '#878172' }),
   );
 
-  if (guide.family === 'B') {
-    // Fachada de prédio ao lado na Beco
+  // Fachada realista de edificação para estruturas Beco (B) e Meio-Beco (M)
+  if (guide.family === 'B' || guide.family === 'M') {
+    const fw = guide.family === 'B' ? 46 : 32;
     svg.append(
-      svgEl('rect', { x: 0, y: 34, width: 38, height: 120, fill: '#a68b6c', stroke: '#24170c', 'stroke-width': 2 }),
-      svgEl('rect', { x: 8, y: 54, width: 16, height: 22, fill: '#7fb3d5', stroke: '#24170c', 'stroke-width': 1.5 }),
-      svgEl('rect', { x: 8, y: 94, width: 16, height: 22, fill: '#7fb3d5', stroke: '#24170c', 'stroke-width': 1.5 }),
+      svgEl('rect', { x: 0, y: 42, width: fw, height: 152, fill: '#c8b496', stroke: '#4d3a27', 'stroke-width': 1.5 }),
+      svgEl('rect', { x: 0, y: 42, width: fw + 4, height: 7, fill: '#8c3c2e', stroke: '#4d2018', 'stroke-width': 1.2 }),
     );
-  }
-
-  const px = guide.family === 'B' ? 68 : guide.family === 'M' ? 78 : 90;
-
-  // Sombra no gramado
-  svg.append(svgEl('ellipse', { cx: px + 8, cy: 170, rx: 16, ry: 5, fill: 'rgba(10,22,32,0.42)' }));
-
-  // Poste cinza pixelado com placa amarela
-  svg.append(
-    svgEl('rect', { x: px - 5, y: 40, width: 10, height: 130, fill: '#8e9ba6', stroke: '#101820', 'stroke-width': 1.5 }),
-    svgEl('rect', { x: px - 4, y: 41, width: 3, height: 128, fill: '#bcc7d0' }),
-    svgEl('rect', { x: px - 3, y: 128, width: 6, height: 9, fill: '#f2b705', stroke: '#101820', 'stroke-width': 1 }),
-  );
-
-  if (guide.family === 'N' || guide.family === 'B' || guide.family === 'M') {
-    const cx = guide.family === 'N' ? px - 40 : guide.family === 'B' ? px - 10 : px - 24;
-    svg.append(
-      svgEl('rect', { x: cx, y: 46, width: 80, height: 7, fill: '#9f6c3a', stroke: '#101820', 'stroke-width': 1.5 }),
-      svgEl('line', { x1: px, y1: 72, x2: cx + 62, y2: 53, stroke: '#7b8b98', 'stroke-width': 2.5 }),
-    );
-    if (guide.family !== 'B') {
-      svg.append(svgEl('line', { x1: px, y1: 72, x2: cx + 16, y2: 53, stroke: '#7b8b98', 'stroke-width': 2.5 }));
-    }
-    const pts = [cx + 8, cx + 40, cx + 72];
-    for (const x of pts) {
+    for (const wy of [64, 102, 140]) {
       svg.append(
-        svgEl('rect', { x: x - 3, y: 34, width: 6, height: 12, fill: '#d6eaf8', stroke: '#101820', 'stroke-width': 1.2 }),
-        svgEl('line', { x1: 0, y1: 34, x2: guide.code.endsWith('3') ? x : W, y2: 34, stroke: '#f2b705', 'stroke-width': 1.8 }),
+        svgEl('rect', { x: 8, y: wy, width: fw - 16, height: 22, rx: 1, fill: '#5d93b8', stroke: '#3c2b1a', 'stroke-width': 1.2 }),
+        svgEl('line', { x1: 8, y1: wy + 11, x2: fw - 8, y2: wy + 11, stroke: '#e8e0cf', 'stroke-width': 1 }),
       );
     }
-  } else if (guide.family === 'U') {
+  }
+
+  const code = guide.code;
+  const typeNum = code.endsWith('1') ? 1 : code.endsWith('2') ? 2 : code.endsWith('3') ? 3 : code.endsWith('4') ? 4 : 0;
+  const px = guide.family === 'B' ? 78 : guide.family === 'M' ? 96 : code === 'ESTAI' ? 168 : 120;
+  const poleTop = guide.family === 'U' ? 54 : 38;
+  const poleBot = 196;
+
+  // Sombra projetada realista no chão e sapata
+  svg.append(
+    svgEl('ellipse', { cx: px + 14, cy: poleBot, rx: 22, ry: 6, fill: 'rgba(12,20,28,0.34)' }),
+    svgEl('rect', { x: px - 10, y: poleBot - 5, width: 20, height: 6, rx: 1, fill: '#8d877a', stroke: '#47433c', 'stroke-width': 1 }),
+  );
+
+  // Fuste cônico Duplo T de concreto armado + janelas estruturais + placa da placa DT + faixa de identificação
+  const topHalfW = 5.5;
+  const botHalfW = 9;
+  svg.append(
+    svgEl('polygon', {
+      points: `${px - topHalfW},${poleTop} ${px + topHalfW},${poleTop} ${px + botHalfW},${poleBot} ${px - botHalfW},${poleBot}`,
+      fill: `url(#ewConc_${guide.code})`,
+      stroke: '#303c47',
+      'stroke-width': 1.2,
+    }),
+    // Rebaixo interno do perfil Duplo T
+    svgEl('polygon', {
+      points: `${px - 2},${poleTop + 10} ${px + 2},${poleTop + 10} ${px + 3.5},${poleBot - 10} ${px - 3.5},${poleBot - 10}`,
+      fill: '#758492',
+    }),
+  );
+  // Furos característicos do poste Duplo T
+  for (let fy = poleTop + 18; fy < poleBot - 26; fy += 18) {
+    svg.append(svgEl('rect', { x: px - 1.8, y: fy, width: 3.6, height: 6, rx: 1, fill: '#354b5e', opacity: 0.7 }));
+  }
+  // Placa de identificação amarela + etiqueta do padrão
+  svg.append(
+    svgEl('rect', { x: px - 6, y: 146, width: 12, height: 15, rx: 1, fill: '#f7cb4d', stroke: '#2b180a', 'stroke-width': 1 }),
+    txt(px, 156, code.slice(0, 4), '#2b180a', 5.2, 'middle', '900'),
+  );
+
+  const drawConductor = (x0: number, y0: number, x1: number, y1: number, sag = 7, color = '#222b33', w = 2.1) => {
+    const mx = (x0 + x1) / 2;
+    const my = (y0 + y1) / 2 + sag;
+    svg.append(svgEl('path', { d: `M ${x0} ${y0} Q ${mx} ${my} ${x1} ${y1}`, fill: 'none', stroke: color, 'stroke-width': w }));
+  };
+
+  // ================= FAMÍLIAS N, B, M =================
+  if (guide.family === 'N' || guide.family === 'B' || guide.family === 'M') {
+    const crossY = 64;
+    const crossW = 112;
+    const crossX = guide.family === 'N' ? px - crossW / 2 : guide.family === 'B' ? px - 12 : px - 32;
+    const phasesX = [crossX + 12, crossX + crossW * 0.5, crossX + crossW - 12];
+    const isDouble = typeNum >= 2;
+
+    // Mãos-francesas metálicas
+    if (guide.family === 'B') {
+      svg.append(svgEl('line', { x1: px + 2, y1: crossY + 26, x2: crossX + crossW - 26, y2: crossY + 5, stroke: '#cfdbe6', 'stroke-width': 2.6 }));
+    } else {
+      svg.append(
+        svgEl('line', { x1: px - 2, y1: crossY + 26, x2: Math.max(crossX + 14, px - 38), y2: crossY + 5, stroke: '#cfdbe6', 'stroke-width': 2.4 }),
+        svgEl('line', { x1: px + 2, y1: crossY + 26, x2: Math.min(crossX + crossW - 14, px + 38), y2: crossY + 5, stroke: '#cfdbe6', 'stroke-width': 2.4 }),
+      );
+    }
+
+    // Cruzeta(s) aço galvanizado ou madeira tratada + sela
+    if (isDouble) {
+      svg.append(svgEl('rect', { x: crossX + 2, y: crossY - 5, width: crossW, height: 6, rx: 1, fill: '#8e6239', stroke: '#2b180a', 'stroke-width': 0.9 }));
+    }
     svg.append(
-      svgEl('rect', { x: px - 3, y: 24, width: 6, height: 16, fill: '#d6eaf8', stroke: '#101820', 'stroke-width': 1.2 }),
-      svgEl('line', { x1: 0, y1: 24, x2: guide.code === 'U3' ? px : W, y2: 24, stroke: '#f2b705', 'stroke-width': 2 }),
+      svgEl('rect', { x: crossX, y: crossY, width: crossW, height: 7, rx: 1, fill: '#b37d4a', stroke: '#2b180a', 'stroke-width': 1 }),
+      svgEl('rect', { x: px - 8, y: crossY - 1, width: 16, height: 9, rx: 1, fill: '#7f91a0', stroke: '#233240', 'stroke-width': 0.9 }),
     );
-  } else if (guide.family === 'CE') {
+
+    if (typeNum === 1 || typeNum === 2) {
+      for (const x of phasesX) {
+        drawPinInsulatorVector(svg, x, crossY, 0.72);
+        if (typeNum === 2) drawPinInsulatorVector(svg, x + 5, crossY - 5, 0.62);
+        drawConductor(0, crossY - 16, x, crossY - 19, 4, '#24303a', 1.9);
+        drawConductor(x, crossY - 19, W, crossY - 15, 4, '#24303a', 1.9);
+      }
+    } else if (typeNum === 3) {
+      for (const x of phasesX) {
+        drawAnchorChainVector(svg, x, crossY + 3, 1, 28, false);
+        drawConductor(x + 28, crossY + 3, W, crossY + 8, 5, '#24303a', 1.9);
+      }
+    } else {
+      for (const x of phasesX) {
+        drawAnchorChainVector(svg, x, crossY + 3, 1, 24, true);
+        drawAnchorChainVector(svg, x, crossY + 3, -1, 24, true);
+        svg.append(svgEl('path', { d: `M ${x - 24} ${crossY + 5} Q ${x} ${crossY + 21} ${x + 24} ${crossY + 5}`, fill: 'none', stroke: '#f2b705', 'stroke-width': 1.8 }));
+      }
+    }
+  }
+  // ================= MONOFÁSICA RURAL (U1/U2/U3) =================
+  else if (guide.family === 'U') {
+    if (code === 'U3') {
+      svg.append(
+        svgEl('rect', { x: px - 9, y: poleTop + 10, width: 18, height: 7, fill: '#7f91a0', stroke: '#233240', 'stroke-width': 0.9 }),
+      );
+      drawAnchorChainVector(svg, px + 8, poleTop + 13, 1, 34, true);
+      drawConductor(px + 42, poleTop + 13, W, poleTop + 20, 6, '#24303a', 2.2);
+    } else {
+      drawPinInsulatorVector(svg, px, poleTop + 2, 0.95, code === 'U2');
+      if (code === 'U2') drawPinInsulatorVector(svg, px + 9, poleTop + 7, 0.72, true);
+      drawConductor(0, poleTop - 16, px, poleTop - 22, 6, '#24303a', 2.1);
+      drawConductor(px, poleTop - 22, W, poleTop - 16, 6, '#24303a', 2.1);
+    }
+  }
+  // ================= REDE COMPACTA (CE1–CE4) =================
+  else if (guide.family === 'CE') {
+    const armY = 58;
+    const spX = px + 26;
+    const spY = armY + 20;
     svg.append(
-      svgEl('path', { d: `M ${px + 5} 44 L ${px + 34} 44 L ${px + 34} 78`, fill: 'none', stroke: '#b8c5d0', 'stroke-width': 3 }),
-      svgEl('polygon', { points: `${px + 34},46 ${px + 48},66 ${px + 34},86 ${px + 20},66`, fill: 'none', stroke: '#d6eaf8', 'stroke-width': 2.5 }),
-      svgEl('line', { x1: 0, y1: 44, x2: W, y2: 44, stroke: '#9aa8b4', 'stroke-width': 1.5 }),
-      svgEl('line', { x1: 0, y1: 70, x2: W, y2: 70, stroke: '#1b2631', 'stroke-width': 2.2 }),
+      // Braço L/C + cinta no poste
+      svgEl('rect', { x: px - 8, y: armY - 4, width: 16, height: 10, fill: '#7f91a0', stroke: '#233240', 'stroke-width': 0.9 }),
+      svgEl('path', { d: `M ${px + 6} ${armY} L ${spX} ${armY} L ${spX} ${spY - 12}`, fill: 'none', stroke: '#c5d2dd', 'stroke-width': 4, 'stroke-linejoin': 'round' }),
+      // Cabo mensageiro (aço acima do braço)
+      svgEl('circle', { cx: spX, cy: armY - 3, r: 3, fill: '#d6e3ef', stroke: '#233240' }),
     );
-  } else if (guide.family === 'BT') {
+    drawConductor(0, armY - 2, spX, armY - 3, 2, '#9eb0be', 2);
+    drawConductor(spX, armY - 3, W, armY - 1, 2, '#9eb0be', 2);
+
+    if (typeNum === 3 || typeNum === 4) {
+      svg.append(
+        svgEl('rect', { x: px + 6, y: spY - 6, width: 42, height: 6, fill: '#b8c6d2', stroke: '#233240', 'stroke-width': 0.9 }),
+      );
+      for (const dy of [-2, 6, 14]) {
+        drawAnchorChainVector(svg, px + 24, spY + dy, 1, 24, true);
+        if (typeNum === 4) drawAnchorChainVector(svg, px + 14, spY + dy, -1, 24, true);
+      }
+    } else {
+      // Espaçador losangular polimérico + 3 fases protegidas XLPE
+      svg.append(
+        svgEl('polygon', { points: `${spX},${spY - 14} ${spX + 16},${spY + 8} ${spX},${spY + 26} ${spX - 16},${spY + 8}`, fill: 'rgba(190,214,232,0.22)', stroke: '#d6e5f2', 'stroke-width': 2.6, 'stroke-linejoin': 'round' }),
+      );
+      const pts: [number, number][] = [[spX - 10, spY + 8], [spX + 10, spY + 8], [spX, spY + 22]];
+      for (const [fx, fy] of pts) {
+        svg.append(svgEl('circle', { cx: fx, cy: fy, r: 3.2, fill: '#1b242c', stroke: '#d6e5f2', 'stroke-width': 0.9 }));
+        drawConductor(0, fy + 2, fx, fy, 4, '#141c24', 2.4);
+        drawConductor(fx, fy, W, fy + 3, 4, '#141c24', 2.4);
+      }
+    }
+  }
+  // ================= BAIXA TENSÃO MULTIPLEXADA (SI1/SI3/SI4) =================
+  else if (guide.family === 'BT') {
+    const btY = 92;
     svg.append(
-      svgEl('rect', { x: px - 7, y: 96, width: 14, height: 7, fill: '#7f98ab', stroke: '#101820' }),
-      svgEl('line', { x1: 0, y1: 100, x2: guide.code === 'SI3' ? px : W, y2: 100, stroke: '#1b2631', 'stroke-width': 4 }),
+      svgEl('rect', { x: px - 10, y: btY - 5, width: 20, height: 10, rx: 1, fill: '#7f91a0', stroke: '#233240', 'stroke-width': 1 }),
+      svgEl('rect', { x: px - 3, y: btY - 8, width: 6, height: 16, rx: 1, fill: '#4e6070', stroke: '#101820', 'stroke-width': 0.9 }),
     );
-  } else if (guide.code === 'ET') {
+    drawConductor(0, btY + 2, px, btY, 5, '#19222b', 3.4);
+    if (code !== 'SI3') drawConductor(px, btY, W, btY + 3, 5, '#19222b', 3.4);
+    if (code === 'SI3') {
+      // Aterramento visível do neutro no fim de linha BT
+      svg.append(svgEl('line', { x1: px - 9, y1: btY + 5, x2: px - 9, y2: poleBot, stroke: '#5bd695', 'stroke-width': 2 }));
+    }
+  }
+  // ================= ESTAÇÃO TRANSFORMADORA (ET) =================
+  else if (code === 'ET') {
+    // Cruzeta superior de MT (3 isoladores de pino) + Cruzeta inferior de proteção (chaves fusíveis e para-raios)
     svg.append(
-      svgEl('rect', { x: px - 36, y: 46, width: 72, height: 6, fill: '#9f6c3a', stroke: '#101820' }),
-      svgEl('rect', { x: px + 8, y: 66, width: 22, height: 30, fill: '#8e9ba6', stroke: '#101820', 'stroke-width': 1.5 }),
-      svgEl('rect', { x: px + 14, y: 78, width: 10, height: 5, fill: '#f2b705' }),
-      svgEl('line', { x1: px - 22, y1: 52, x2: px - 16, y2: 68, stroke: '#ffffff', 'stroke-width': 3 }),
+      svgEl('rect', { x: px - 56, y: 52, width: 112, height: 7, rx: 1, fill: '#b37d4a', stroke: '#2b180a', 'stroke-width': 1 }),
+      svgEl('rect', { x: px - 50, y: 76, width: 100, height: 6, rx: 1, fill: '#b37d4a', stroke: '#2b180a', 'stroke-width': 1 }),
     );
-  } else if (guide.code === 'ESTAI') {
+    for (const dx of [-42, 0, 42]) {
+      drawPinInsulatorVector(svg, px + dx, 52, 0.72);
+      drawConductor(0, 35, px + dx, 33, 3, '#24303a', 1.8);
+      drawConductor(px + dx, 33, W, 36, 3, '#24303a', 1.8);
+    }
+    // 3 Chaves fusíveis Base C inclinadas + 2 Para-raios laterais
+    for (const dx of [-34, -14, 34]) {
+      svg.append(
+        svgEl('line', { x1: px + dx, y1: 82, x2: px + dx + 5, y2: 100, stroke: '#eef5fb', 'stroke-width': 2.8 }),
+        svgEl('circle', { cx: px + dx + 5, cy: 100, r: 2, fill: '#d9821f' }),
+      );
+    }
+    for (const dx of [-46, 46]) {
+      svg.append(svgEl('rect', { x: px + dx - 2.5, y: 82, width: 5, height: 14, rx: 1, fill: '#5f8769', stroke: '#1d2f22', 'stroke-width': 0.8 }));
+    }
+    // Transformador trifásico no poste (tanque, radiadores, buchas AT/BT, placa e aterramento)
     svg.append(
-      svgEl('line', { x1: px - 4, y1: 54, x2: 26, y2: 170, stroke: '#cfdbe6', 'stroke-width': 2.2 }),
-      svgEl('line', { x1: 42, y1: 140, x2: 26, y2: 170, stroke: '#f7cb4d', 'stroke-width': 4.5 }),
-      svgEl('circle', { cx: 56, cy: 112, r: 4, fill: '#d87f47', stroke: '#101820' }),
+      svgEl('rect', { x: px + 10, y: 110, width: 40, height: 48, rx: 2, fill: '#8899a8', stroke: '#23303d', 'stroke-width': 1.2 }),
+      svgEl('rect', { x: px + 8, y: 108, width: 44, height: 6, fill: '#b3c2cf', stroke: '#23303d', 'stroke-width': 1 }),
+      // Radiadores laterais
+      svgEl('rect', { x: px + 50, y: 118, width: 4, height: 32, fill: '#6c7c8a', stroke: '#23303d', 'stroke-width': 0.8 }),
+      // 3 buchas MT no topo
+      svgEl('rect', { x: px + 16, y: 98, width: 4, height: 10, fill: '#b86b42', stroke: '#2b180a', 'stroke-width': 0.7 }),
+      svgEl('rect', { x: px + 28, y: 98, width: 4, height: 10, fill: '#b86b42', stroke: '#2b180a', 'stroke-width': 0.7 }),
+      svgEl('rect', { x: px + 40, y: 98, width: 4, height: 10, fill: '#b86b42', stroke: '#2b180a', 'stroke-width': 0.7 }),
+      // Descida de aterramento verde/cobre
+      svgEl('line', { x1: px - 10, y1: 96, x2: px - 10, y2: poleBot, stroke: '#4ad087', 'stroke-width': 2.2 }),
+    );
+  }
+  // ================= ESTAI =================
+  else {
+    svg.append(
+      svgEl('rect', { x: px - 9, y: 58, width: 18, height: 8, fill: '#7f91a0', stroke: '#233240' }),
+      svgEl('line', { x1: px + 9, y1: 62, x2: W, y2: 66, stroke: '#24303a', 'stroke-width': 2.4 }),
+      // Cabo de aço do estai inclinado + isolador castanha + protetor amarelo refletivo + haste
+      svgEl('line', { x1: px - 8, y1: 62, x2: 64, y2: poleBot, stroke: '#dde6ee', 'stroke-width': 2.3 }),
+      svgEl('ellipse', { cx: 112, cy: 129, rx: 8, ry: 5, transform: 'rotate(-52 112 129)', fill: '#d87f47', stroke: '#2b180a', 'stroke-width': 1 }),
+      svgEl('line', { x1: 84, y1: 168, x2: 64, y2: poleBot, stroke: '#f7cb4d', 'stroke-width': 6.5, 'stroke-linecap': 'round' }),
+      svgEl('circle', { cx: 64, cy: poleBot, r: 4, fill: '#5b7285', stroke: '#233240' }),
     );
   }
 
+  // Rótulo nítido na base sem "demo"
   svg.append(
-    svgEl('rect', { x: 8, y: H - 24, width: W - 16, height: 18, rx: 3, fill: 'rgba(13,26,38,0.85)', stroke: '#f7cb4d', 'stroke-width': 1 }),
-    txt(W / 2, H - 12, `NO MAPA DO JOGO · ${guide.code}`, '#ffe580', 8.5, 'middle', '900'),
+    svgEl('rect', { x: 10, y: H - 26, width: W - 20, height: 19, rx: 3, fill: 'rgba(13,26,38,0.9)', stroke: '#f7cb4d', 'stroke-width': 1.2 }),
+    txt(W / 2, H - 13, `MODELO EXATO EM CAMPO · ${guide.code}`, '#ffe580', 8.8, 'middle', '900'),
   );
   return svg;
 }

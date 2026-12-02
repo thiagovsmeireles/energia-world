@@ -271,6 +271,51 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     SEED_DOCS[0]?.id ??
     null;
   let activeTab: ReaderTab = 'resumo';
+  let shelfCollapsed = false;
+  let mobilePane: 'reader' | 'catalog' = 'reader';
+
+  const openZoomLightbox = (svg: SVGSVGElement, title: string, caption: string) => {
+    const overlay = el('div', { class: 'ew-codex-lightbox', role: 'dialog', ariaLabel: title });
+    const closeBtn = button('✕ Fechar', () => overlay.remove(), { class: 'ew-btn--primary ew-btn--small' });
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('class', 'ew-codex-zoom-svg');
+    const card = el(
+      'div',
+      { class: 'ew-codex-lightbox-card' },
+      el('div', { class: 'ew-codex-lightbox-head' }, el('strong', { text: title }), closeBtn),
+      el('div', { class: 'ew-codex-lightbox-stage' }, clone),
+      el('p', { class: 'ew-codex-lightbox-cap', text: caption }),
+    );
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) overlay.remove();
+    });
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        overlay.remove();
+        window.removeEventListener('keydown', onKey, true);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    overlay.append(card);
+    root.append(overlay);
+  };
+
+  const makeZoomable = (box: HTMLElement, svg: SVGSVGElement, title: string, caption: string) => {
+    box.classList.add('ew-codex-zoomable');
+    const zoomBtn = el('button', {
+      class: 'ew-codex-zoom-btn',
+      type: 'button',
+      text: '🔍 Ampliar',
+      ariaLabel: `Ampliar ${title}`,
+    });
+    zoomBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      openZoomLightbox(svg, title, caption);
+    });
+    svg.addEventListener('click', () => openZoomLightbox(svg, title, caption));
+    box.append(zoomBtn);
+  };
 
   // Medidor de progresso no cabeçalho do Codex.
   const head = modal.element.querySelector<HTMLElement>('.ew-modal-head');
@@ -358,6 +403,7 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
   const selectDoc = async (docId: string, initialTab: ReaderTab = 'resumo') => {
     selectedId = docId;
     activeTab = initialTab;
+    mobilePane = 'reader';
     render();
     if (
       shellState.authenticated &&
@@ -451,6 +497,7 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
           selectedId = nextList[0]?.id ?? null;
         }
         activeTab = 'resumo';
+        mobilePane = 'reader';
         render();
       });
       cols.append(btn);
@@ -612,6 +659,24 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     const docHead = el('header', { class: 'ew-codex-doc-head' });
     const meta = el('div', { class: 'ew-codex-doc-meta' });
     const tagsRow = el('div', { class: 'ew-codex-doc-tags' });
+    const toggleBtn = el('button', {
+      class: 'ew-codex-toggle-btn',
+      type: 'button',
+      text: shelfCollapsed ? '☰ Mostrar catálogo' : '☰ Expandir leitura',
+    });
+    toggleBtn.addEventListener('click', () => {
+      shelfCollapsed = !shelfCollapsed;
+      render();
+    });
+    const backBtn = el('button', {
+      class: 'ew-codex-back-btn',
+      type: 'button',
+      text: `← Catálogo (${visibleDocs.length})`,
+    });
+    backBtn.addEventListener('click', () => {
+      mobilePane = 'catalog';
+      render();
+    });
     const codeLabel =
       strGuide?.code ??
       matGuide?.code ??
@@ -620,6 +685,8 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
       categoryLabel(doc.category).toUpperCase();
 
     tagsRow.append(
+      toggleBtn,
+      backBtn,
       el('span', { class: 'ew-codex-code', text: codeLabel }),
       el('span', { class: 'ew-codex-region-chip', text: regionHint }),
     );
@@ -685,21 +752,24 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     if (strGuide) {
       if (activeTab === 'resumo') {
         const visualGrid = el('div', { class: 'ew-codex-visual-grid' });
+        const bpSvg = renderStructureBlueprintSvg(strGuide);
+        const bpCap = 'Prancha esquemática normatizada — balões numerados correspondem à aba Materiais. Toque para ampliar.';
         const bpWrap = el(
           'div',
           { class: 'ew-codex-blueprint' },
-          renderStructureBlueprintSvg(strGuide),
-          el('p', {
-            class: 'ew-codex-visual-cap',
-            text: 'Prancha esquemática com balões numerados correspondentes à aba Materiais.',
-          }),
+          bpSvg,
+          el('p', { class: 'ew-codex-visual-cap', text: bpCap }),
         );
+        makeZoomable(bpWrap, bpSvg, `Prancha Técnica · ${strGuide.code}`, bpCap);
+
+        const gameSvg = renderGameStructurePreviewSvg(strGuide);
         const gameWrap = el(
           'div',
           { class: 'ew-codex-game-preview' },
-          renderGameStructurePreviewSvg(strGuide),
-          el('div', { class: 'ew-codex-game-caption' }, el('strong', { text: 'Como reconhecer no mapa:' }), el('p', { text: strGuide.gameVisual })),
+          gameSvg,
+          el('div', { class: 'ew-codex-game-caption' }, el('strong', { text: `Modelo Exato em Campo · ${strGuide.code}` }), el('p', { text: strGuide.gameVisual })),
         );
+        makeZoomable(gameWrap, gameSvg, `Modelo Exato em Campo · ${strGuide.code}`, strGuide.gameVisual);
         visualGrid.append(bpWrap, gameWrap);
 
         const hero = el(
@@ -797,10 +867,13 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     // ===================== 2. LEITOR DE MATERIAIS =====================
     else if (matGuide) {
       if (activeTab === 'resumo') {
+        const matSvg = renderMaterialSvg(matGuide.drawingKind, 'large');
+        const matDrawBox = el('div', { class: 'ew-codex-mat-drawing-box' }, matSvg);
+        makeZoomable(matDrawBox, matSvg, `${matGuide.shortName} · ${matGuide.code}`, matGuide.summary);
         const matHero = el(
           'div',
           { class: 'ew-codex-mat-stage' },
-          el('div', { class: 'ew-codex-mat-drawing-box' }, renderMaterialSvg(matGuide.drawingKind, 'large')),
+          matDrawBox,
           el(
             'div',
             { class: 'ew-codex-hero' },
@@ -858,11 +931,13 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     // ===================== 3. LEITOR DE TENSÃO & ELETROTÉCNICA =====================
     else if (voltLesson) {
       if (activeTab === 'resumo') {
+        const voltSvg = renderVoltageDiagramSvg(voltLesson.diagramKind);
         const diagramBox = el(
           'div',
           { class: 'ew-codex-voltage-diagram' },
-          renderVoltageDiagramSvg(voltLesson.diagramKind),
+          voltSvg,
         );
+        makeZoomable(diagramBox, voltSvg, `${voltLesson.code} · ${voltLesson.title}`, voltLesson.subtitle);
         const hero = el(
           'div',
           { class: 'ew-codex-hero' },
@@ -1162,6 +1237,8 @@ export function openLibrary(root: HTMLElement, options: LibraryOptions = {}): Mo
     }
 
     shelf.append(catsWrap, list);
+    bodyHost.classList.toggle('is-shelf-collapsed', shelfCollapsed);
+    bodyHost.dataset.mobilePane = mobilePane;
     bodyHost.append(shelf, renderReader(visibleDocs));
   };
 

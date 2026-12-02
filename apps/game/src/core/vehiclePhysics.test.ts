@@ -5,10 +5,12 @@ import { buildCollision, footRect } from './collision';
 import { parseRegion, propsOf } from './region';
 import {
   cardinalDirection,
+  computeStickDriveInput,
   createVehiclePhysics,
   resolveVehicleCollision,
   stepRealisticVehicle,
   surfaceForTile,
+  wrapAngle,
   type VehicleInput,
 } from './vehiclePhysics';
 
@@ -131,6 +133,44 @@ describe('física realista de veículos', () => {
     expect(p.vy).toBe(100);
     expect(cardinalDirection(0)).toBe('right');
     expect(cardinalDirection(Math.PI / 2)).toBe('down');
+  });
+
+  it('direção assistida 360° (computeStickDriveInput) orienta para cima/baixo/esquerda/direita, engata ré e respeita freio', () => {
+    const spec = getVehicle('cesto')!;
+    // Caminhão apontando para baixo (Math.PI/2); usuário puxa joystick para a direita (+1, 0)
+    const p = createVehiclePhysics(Math.PI / 2);
+    for (let i = 0; i < 90; i++) {
+      const inp = computeStickDriveInput(p.angle, 1, 0, p.forwardSpeed, false, false);
+      stepRealisticVehicle(p, spec, inp, ASFALTO, 1 / 60);
+    }
+    expect(Math.abs(wrapAngle(p.angle - 0))).toBeLessThan(0.2);
+    expect(p.forwardSpeed).toBeGreaterThan(80);
+
+    // Continua agora apontando joystick para baixo (0, +1) -> vira de volta para Math.PI/2
+    for (let i = 0; i < 110; i++) {
+      const inp = computeStickDriveInput(p.angle, 0, 1, p.forwardSpeed, false, false);
+      stepRealisticVehicle(p, spec, inp, ASFALTO, 1 / 60);
+    }
+    expect(Math.abs(wrapAngle(p.angle - Math.PI / 2))).toBeLessThan(0.25);
+
+    // Veículo parado virado para direita (0) e usuário puxa joystick diretamente para trás (-1, 0): engata ré suave
+    const parked = createVehiclePhysics(0);
+    const revInput = computeStickDriveInput(parked.angle, -1, 0, 0, false, false);
+    expect(revInput.brakeReverse).toBe(true);
+    expect(revInput.accelerate).toBe(false);
+
+    // Botão de freio/ré tem prioridade mesmo com joystick em outra direção
+    const brkInput = computeStickDriveInput(0, 1, 0, 120, true, false);
+    expect(brkInput.brakeReverse).toBe(true);
+    expect(brkInput.accelerate).toBe(false);
+
+    // Controle analógico de acelerador reduz velocidade final proporcionalmente
+    const pHalf = createVehiclePhysics(0);
+    for (let i = 0; i < 180; i++) {
+      stepRealisticVehicle(pHalf, spec, { ...NONE, accelerate: true, throttleAxis: 0.45, lowSpeedAssist: true }, ASFALTO, 1 / 60);
+    }
+    expect(pHalf.forwardSpeed).toBeLessThanOrEqual(spec.maxSpeed * 0.48);
+    expect(pHalf.forwardSpeed).toBeGreaterThan(spec.maxSpeed * 0.32);
   });
 });
 

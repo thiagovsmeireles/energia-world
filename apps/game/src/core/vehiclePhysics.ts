@@ -19,6 +19,12 @@ export interface VehicleInput {
   steerLeft: boolean;
   steerRight: boolean;
   handbrake: boolean;
+  /** Direção analógica opcional (-1 esquerda .. +1 direita). Sobrepõe steerLeft/steerRight quando presente. */
+  steerAxis?: number;
+  /** Acelerador proporcional opcional (0..1) usado pelo joystick tátil no celular. */
+  throttleAxis?: number;
+  /** Reduz limiar mínimo de giro em baixa velocidade para manobras confortáveis no toque. */
+  lowSpeedAssist?: boolean;
 }
 
 export interface VehiclePhysicsState {
@@ -137,9 +143,18 @@ export function stepRealisticVehicle(
   state.surface = surface;
   if (dt === 0) return state;
 
-  // 1) Volante progressivo com retorno ao centro
-  const steerTarget = (input.steerRight ? 1 : 0) - (input.steerLeft ? 1 : 0);
-  const steerRate = steerTarget === 0 ? 7.0 : 5.5;
+  // 1) Volante progressivo com retorno ao centro (teclado ou analógico)
+  const steerTarget =
+    input.steerAxis !== undefined
+      ? clamp(input.steerAxis, -1, 1)
+      : (input.steerRight ? 1 : 0) - (input.steerLeft ? 1 : 0);
+  const steerRate = input.lowSpeedAssist
+    ? steerTarget === 0
+      ? 8.5
+      : 7.2
+    : steerTarget === 0
+      ? 7.0
+      : 5.5;
   state.steer = approach(state.steer, steerTarget, steerRate * dt);
 
   // 2) Decomposição vetorial (frontal + lateral) no ângulo atual
@@ -169,9 +184,17 @@ export function stepRealisticVehicle(
       state.braking = true;
       fwd = approach(fwd, 0, spec.brakeForce * dt);
     } else {
+      const throttle = input.throttleAxis !== undefined ? clamp(input.throttleAxis, 0.25, 1) : 1;
+      const targetTop = topSpeed * throttle;
       const ratio = clamp(fwd / Math.max(1, topSpeed), 0, 1);
-      const torque = Math.max(0.28, 1 - 0.68 * ratio);
-      fwd = Math.min(topSpeed, fwd + spec.accel * torque * dt);
+      const torque =
+        Math.max(0.28, 1 - 0.68 * ratio) *
+        (input.throttleAxis !== undefined ? clamp(input.throttleAxis, 0.35, 1) : 1);
+      if (fwd > targetTop) {
+        fwd = approach(fwd, targetTop, (spec.accel * 0.45 + surface.drag * 120) * dt);
+      } else {
+        fwd = Math.min(targetTop, fwd + spec.accel * torque * dt);
+      }
     }
   } else if (input.brakeReverse && !input.accelerate) {
     if (fwd > 12) {
@@ -193,7 +216,7 @@ export function stepRealisticVehicle(
 
   // 5) Esterçamento realista (modelo bicicleta): só vira em movimento, atenua em alta velocidade, inverte na ré
   const absFwd = Math.abs(fwd);
-  const speedFactor = clamp(absFwd / 34, 0, 1);
+  const speedFactor = clamp(absFwd / (input.lowSpeedAssist ? 20 : 34), 0, 1);
   const highSpeedDamp = 1 / (1 + Math.pow(absFwd / Math.max(80, spec.maxSpeed), 1.6) * 0.55);
   const dirSign = fwd >= 0 ? 1 : -0.82;
   const angularVel = state.steer * spec.turnRate * speedFactor * highSpeedDamp * dirSign;
@@ -267,4 +290,79 @@ export function resolveVehicleCollision(
     state.kmh = Math.round((Math.hypot(state.vx, state.vy) / 255) * 85);
   }
   return impact;
+}
+
+/**
+ * Converte o joystick 360° (+ pedais opcionais) em direção assistida natural para celular:
+ * aponte para o lado em que quer ir e o veículo esterça suavemente até alinhar com o alvo.
+ */
+export function computeStickDriveInput(
+  currentAngle: number,
+  stickX: number,
+  stickY: number,
+  forwardSpeed: number,
+  brakeHeld: boolean,
+  gasHeld: boolean,
+): VehicleInput {
+  if (brakeHeld) {
+    const sx = Math.abs(stickX) >= 0.1 ? clamp(stickX, -1, 1) : 0;
+    return {
+      accelerate: false,
+      brakeReverse: true,
+      steerLeft: sx < -0.1,
+      steerRight: sx > 0.1,
+      steerAxis: sx,
+      handbrake: false,
+      lowSpeedAssist: true,
+    };
+  }
+
+  const mag = Math.hypot(stickX, stickY);
+  if (mag < 0.18) {
+    return {
+      accelerate: gasHeld,
+      brakeReverse: false,
+      steerLeft: false,
+      steerRight: false,
+      steerAxis: 0,
+      throttleAxis: gasHeld ? 1 : undefined,
+      handbrake: false,
+      lowSpeedAssist: true,
+    };
+  }
+
+  const targetAngle = Math.atan2(stickY, stickX);
+  const diff = wrapAngle(targetAngle - currentAngle);
+
+  // Parado ou em manobra lenta puxando para trás: engata ré suave na direção do joystick
+  if (!gasHeld && Math.abs(diff) > 2.48 && forwardSpeed <= 18) {
+    const backDiff = wrapAngle(targetAngle - wrapAngle(currentAngle + Math.PI));
+    const revSteer = clamp(-backDiff / 0.6, -1, 1);
+    return {
+      accelerate: false,
+      brakeReverse: true,
+      steerLeft: revSteer < -0.1,
+      steerRight: revSteer > 0.1,
+      steerAxis: revSteer,
+      handbrake: false,
+      lowSpeedAssist: true,
+    };
+  }
+
+  const steerAxis = clamp(diff / 0.52, -1, 1);
+  let throttleAxis = gasHeld ? 1 : clamp((mag - 0.18) / 0.82, 0.38, 1);
+  if (Math.abs(diff) > 1.35 && forwardSpeed > 110) {
+    throttleAxis = Math.min(throttleAxis, 0.48);
+  }
+
+  return {
+    accelerate: true,
+    brakeReverse: false,
+    steerLeft: steerAxis < -0.15,
+    steerRight: steerAxis > 0.15,
+    steerAxis,
+    throttleAxis,
+    handbrake: false,
+    lowSpeedAssist: true,
+  };
 }

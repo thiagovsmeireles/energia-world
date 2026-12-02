@@ -80,8 +80,8 @@ function structure(def: {
 export const STRUCTURES: StructureModel[] = [
   structure({
     id: 'estrutura-demo-a',
-    name: 'Estrutura Demonstrativa A — com transformador',
-    description: 'Estrutura fictícia simplificada para reconhecimento visual dos componentes.',
+    name: 'Estação Transformadora ET-01 (Transformador 13,8 kV)',
+    description: 'Padrão completo de transformação aérea trifásica (13,8 kV → 220/127 V) com dupla cruzeta, proteção e aterramento.',
     pages: [
       page('explicacao', 'O que esta estrutura faz', [
         'Esta estrutura combina sustentação, isolação e transformação. A cruzeta organiza os condutores, os isoladores separam eletricamente o condutor da estrutura e o transformador atende aos consumidores próximos.',

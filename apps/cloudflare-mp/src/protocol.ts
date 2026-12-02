@@ -28,6 +28,19 @@ export interface RemotePlayerSnapshot {
   vehicle?: RemoteVehicleSnapshot | null;
 }
 
+export type CfTournamentGameId = 'estruturas' | 'manutencao' | 'corrida';
+
+export interface TournamentEntrySnapshot {
+  playerId: string;
+  nickname: string;
+  gameId: CfTournamentGameId;
+  windowKey: string;
+  score: number;
+  timeMs: number;
+  official: boolean;
+  updatedAt: number;
+}
+
 export interface ChatMessageSnapshot {
   id: string;
   channel: 'sala' | 'global' | 'equipe';
@@ -48,6 +61,7 @@ export type ClientPacket =
       y: number;
       dir: CfDirection;
       vehicle?: RemoteVehicleSnapshot | null;
+      clientId?: string;
     }
   | {
       t: 'move';
@@ -75,6 +89,18 @@ export type ClientPacket =
       t: 'chat';
       channel: 'sala' | 'global' | 'equipe';
       text: string;
+    }
+  | {
+      t: 'tournament_score';
+      windowKey: string;
+      gameId: CfTournamentGameId;
+      score: number;
+      timeMs: number;
+      official: boolean;
+    }
+  | {
+      t: 'tournament_sync';
+      windowKey?: string;
     }
   | {
       t: 'ping';
@@ -116,6 +142,11 @@ export type ServerPacket =
   | {
       t: 'chat';
       msg: ChatMessageSnapshot;
+    }
+  | {
+      t: 'tournament_board';
+      windowKey: string;
+      entries: TournamentEntrySnapshot[];
     }
   | {
       t: 'system';

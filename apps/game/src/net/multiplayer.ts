@@ -4,7 +4,7 @@ import type { CharacterAppearance, Direction, RegionId } from '@energia/shared';
 import { gameApi } from '../core/gameApi';
 import { CF_MP_URL, MP_URL, USE_CF_MULTIPLAYER, USE_P2P_MULTIPLAYER } from '../core/config';
 import type { RemoteVehicleState } from '../world/RemotePlayers';
-import { CfWebsocketSession } from './cfMultiplayer';
+import { CfWebsocketSession, type CfTournamentBoard, type CfTournamentEntry } from './cfMultiplayer';
 import {
   DEFAULT_P2P_ROOM,
   P2pSession,
@@ -70,6 +70,26 @@ type ChatListener = (msg: ServerChatMsg) => void;
 type SystemListener = (msg: ServerSystemMsg) => void;
 type StatusListener = (state: MultiplayerState) => void;
 type HistoryListener = (msgs: ServerChatMsg[]) => void;
+type TournamentListener = (board: CfTournamentBoard) => void;
+
+const LOCAL_TOURNAMENT_KEY = 'energia.tournaments.v1';
+
+function loadLocalBoards(): Record<string, CfTournamentEntry[]> {
+  try {
+    const raw = window.localStorage?.getItem(LOCAL_TOURNAMENT_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, CfTournamentEntry[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalBoards(boards: Record<string, CfTournamentEntry[]>) {
+  try {
+    window.localStorage?.setItem(LOCAL_TOURNAMENT_KEY, JSON.stringify(boards));
+  } catch {
+    /* ignore */
+  }
+}
 
 class MultiplayerClient {
   private client: Client | null = null;
@@ -95,6 +115,8 @@ class MultiplayerClient {
   private systemListeners = new Set<SystemListener>();
   private statusListeners = new Set<StatusListener>();
   private historyListeners = new Set<HistoryListener>();
+  private tournamentListeners = new Set<TournamentListener>();
+  private tournamentBoards = new Map<string, CfTournamentEntry[]>();
   private known = new Map<string, { nickname: string; appearance: string }>();
 
   get state(): MultiplayerState {
@@ -124,6 +146,68 @@ class MultiplayerClient {
   onHistory(fn: HistoryListener): () => void {
     this.historyListeners.add(fn);
     return () => this.historyListeners.delete(fn);
+  }
+
+  onTournamentBoard(fn: TournamentListener): () => void {
+    this.tournamentListeners.add(fn);
+    return () => this.tournamentListeners.delete(fn);
+  }
+
+  getTournamentEntries(windowKey: string): CfTournamentEntry[] {
+    const mem = this.tournamentBoards.get(windowKey);
+    if (mem) return mem;
+    const local = loadLocalBoards()[windowKey] ?? [];
+    this.tournamentBoards.set(windowKey, local);
+    return local;
+  }
+
+  requestTournamentBoard(windowKey: string) {
+    this.cf?.requestTournamentBoard(windowKey);
+  }
+
+  submitTournamentScore(payload: {
+    windowKey: string;
+    gameId: 'estruturas' | 'manutencao' | 'corrida';
+    score: number;
+    timeMs: number;
+    official: boolean;
+    nickname?: string;
+  }) {
+    const nickname = (payload.nickname || this.connectOptions?.nickname || 'Visitante').trim().slice(0, 24);
+    const playerId = this.connectOptions?.userId || `local-${nickname.toLowerCase()}`;
+    const localBoards = loadLocalBoards();
+    const list = [...(localBoards[payload.windowKey] ?? this.tournamentBoards.get(payload.windowKey) ?? [])];
+    const nextEntry: CfTournamentEntry = {
+      playerId,
+      nickname,
+      gameId: payload.gameId,
+      windowKey: payload.windowKey,
+      score: Math.round(payload.score),
+      timeMs: Math.round(payload.timeMs),
+      official: payload.official,
+      updatedAt: Date.now(),
+    };
+    const idx = list.findIndex((e) => e.gameId === payload.gameId && e.playerId === playerId);
+    if (idx >= 0) {
+      const cur = list[idx]!;
+      if (nextEntry.score > cur.score || (nextEntry.score === cur.score && nextEntry.timeMs < cur.timeMs)) {
+        list[idx] = nextEntry;
+      }
+    } else {
+      list.push(nextEntry);
+    }
+    list.sort((a, b) => b.score - a.score || a.timeMs - b.timeMs);
+    localBoards[payload.windowKey] = list;
+    saveLocalBoards(localBoards);
+    this.tournamentBoards.set(payload.windowKey, list);
+    for (const fn of this.tournamentListeners) fn({ windowKey: payload.windowKey, entries: list });
+    this.cf?.submitTournamentScore({
+      windowKey: payload.windowKey,
+      gameId: payload.gameId,
+      score: nextEntry.score,
+      timeMs: nextEntry.timeMs,
+      official: payload.official,
+    });
   }
 
   private setStatus(status: MultiplayerStatus, detail: string, extra: Partial<MultiplayerState> = {}) {
@@ -263,6 +347,13 @@ class MultiplayerClient {
           if (this.current.mode !== 'cloudflare') return;
           this.current = { ...this.current, online: regionOnline, totalInRoom };
           for (const fn of this.statusListeners) fn(this.current);
+        },
+        onTournamentBoard: ({ windowKey, entries }) => {
+          this.tournamentBoards.set(windowKey, entries);
+          const localBoards = loadLocalBoards();
+          localBoards[windowKey] = entries;
+          saveLocalBoards(localBoards);
+          for (const fn of this.tournamentListeners) fn({ windowKey, entries });
         },
         onConnected: () => {
           if (!this.cf || this.cf.roomCode !== roomCode) return;

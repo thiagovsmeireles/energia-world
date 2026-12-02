@@ -100,6 +100,7 @@ function poseFor(anim: CharAnim, i: number, side: boolean): Pose {
 }
 
 interface Look {
+  gender: 'masculino' | 'feminino';
   skin: Color[]; hair: Color[]; helmet: Color[]; uniform: Color[]; pants: Color[]; boots: Color[]; badge: Color[];
   gloves: Color[]; hairStyle: string; glasses: boolean; hasGloves: boolean; tool: string; stripe: Color; stripeHi: Color;
   noHelmet: boolean; headphones: boolean; fringe: boolean; doctorCoat: boolean;
@@ -110,6 +111,7 @@ function lookOf(a: CharacterAppearance, style: CharacterArtStyle = {}): Look {
   const uniform = ramp(pick(PALETTES.uniform, a.uniform));
   const hair = style.hairColor ? ramp(hex(style.hairColor)) : ramp(pick(PALETTES.hairColor, a.hairColor));
   return {
+    gender: a.gender === 'feminino' ? 'feminino' : 'masculino',
     skin: ramp(pick(PALETTES.skin, a.skin)),
     hair,
     helmet: ramp(pick(PALETTES.helmet, a.helmet)),
@@ -208,9 +210,17 @@ function drawHairFront(r: Raster, cx: number, y: number, L: Look) {
   switch (L.hairStyle) {
     case 'Raspado': return;
     case 'Médio': rect(r, cx - 6, y + 2, 2, 5, h[2]!); rect(r, cx + 4, y + 2, 2, 5, h[2]!); px(r, cx - 6, y + 2, h[3]!); break;
-    case 'Preso': rect(r, cx - 5, y + 2, 1, 3, h[2]!); rect(r, cx + 4, y + 2, 1, 3, h[2]!); break;
+    case 'Preso': rect(r, cx - 5, y + 2, 1, 4, h[2]!); rect(r, cx + 4, y + 2, 1, 4, h[2]!); break;
+    case 'Coque': rect(r, cx - 6, y + 2, 2, 4, h[2]!); rect(r, cx + 4, y + 2, 2, 4, h[2]!); px(r, cx - 5, y + 2, h[3]!); break;
+    case 'Longo':
+      rect(r, cx - 7, y + 2, 2, 11, h[2]!); rect(r, cx + 5, y + 2, 2, 11, h[2]!);
+      px(r, cx - 7, y + 3, h[3]!); px(r, cx + 6, y + 3, h[1]!);
+      break;
     case 'Cacheado': rect(r, cx - 7, y + 1, 3, 5, h[2]!); rect(r, cx + 4, y + 1, 3, 5, h[2]!); px(r, cx - 7, y + 2, h[3]!); px(r, cx - 6, y + 4, h[1]!); px(r, cx + 6, y + 3, h[1]!); break;
-    default: rect(r, cx - 5, y + 2, 1, 3, h[2]!); rect(r, cx + 4, y + 2, 1, 3, h[2]!); break;
+    default:
+      rect(r, cx - 5, y + 2, 1, L.gender === 'feminino' ? 5 : 3, h[2]!);
+      rect(r, cx + 4, y + 2, 1, L.gender === 'feminino' ? 5 : 3, h[2]!);
+      break;
   }
 }
 
@@ -303,21 +313,33 @@ function drawFront(r: Raster, L: Look, p: Pose, up: boolean, anim: CharAnim) {
   if (anim === 'celebrate' || anim === 'walk') rect(r, 15, legTop, 2, 10, mix(L.pants[0]!, INK, 0.5));
   // braços (atrás do tronco nas bordas)
   const sy = 19 + b;
+  const fem = L.gender === 'feminino';
+  const armW = fem ? 3 : 4;
   const arms = p.arms;
-  const armPos = [{ x: 8 + sx, ...arms[0] }, { x: 23 + sx, ...arms[1] }];
+  const armPos = [{ x: (fem ? 9 : 8) + sx, ...arms[0] }, { x: (fem ? 22 : 23) + sx, ...arms[1] }];
   armPos.forEach((a, k) => {
     const hx = a.x + (k === 0 ? a.hx : a.hx);
-    limb(r, a.x, sy, hx, sy + a.hy - (a.hy > 0 ? 3 : 0), 4, L.uniform);
+    limb(r, a.x, sy, hx, sy + a.hy - (a.hy > 0 ? 3 : 0), armW, L.uniform);
     hand(r, hx, sy + a.hy - 3, L);
   });
-  // tronco
-  block(r, 10 + sx, 18 + b, 12, 12, L.uniform);
-  rect(r, 9 + sx, 18 + b, 14, 2, L.uniform[2]!);
-  rect(r, 9 + sx, 18 + b, 1, 2, L.uniform[3]!);
-  rect(r, 22 + sx, 18 + b, 1, 2, L.uniform[1]!);
-  if (!L.doctorCoat) stripes(r, 10 + sx, 12, [22 + b, 26 + b], L);
-  drawDoctorBlouse(r, 16 + sx, 18 + b, L);
-  rect(r, 10 + sx, 29 + b, 12, 2, hex('#2a2420')); // cinto
+  // tronco (silhueta mais acinturada e ombros suaves para feminino; mais larga para masculino)
+  if (fem) {
+    block(r, 11 + sx, 18 + b, 10, 12, L.uniform);
+    rect(r, 10 + sx, 18 + b, 12, 3, L.uniform[2]!);
+    rect(r, 10 + sx, 18 + b, 1, 3, L.uniform[3]!);
+    rect(r, 21 + sx, 18 + b, 1, 3, L.uniform[1]!);
+    if (!L.doctorCoat) stripes(r, 11 + sx, 10, [22 + b, 26 + b], L);
+    drawDoctorBlouse(r, 16 + sx, 18 + b, L);
+    rect(r, 11 + sx, 29 + b, 10, 2, hex('#2a2420')); // cinto
+  } else {
+    block(r, 10 + sx, 18 + b, 12, 12, L.uniform);
+    rect(r, 9 + sx, 18 + b, 14, 2, L.uniform[2]!);
+    rect(r, 9 + sx, 18 + b, 1, 2, L.uniform[3]!);
+    rect(r, 22 + sx, 18 + b, 1, 2, L.uniform[1]!);
+    if (!L.doctorCoat) stripes(r, 10 + sx, 12, [22 + b, 26 + b], L);
+    drawDoctorBlouse(r, 16 + sx, 18 + b, L);
+    rect(r, 10 + sx, 29 + b, 12, 2, hex('#2a2420')); // cinto
+  }
   px(r, 15 + sx, 29 + b, hex('#b99a3c')); px(r, 16 + sx, 29 + b, hex('#b99a3c'));
   if (!up) {
     // gola + crachá/distintivo
@@ -326,6 +348,10 @@ function drawFront(r: Raster, L: Look, p: Pose, up: boolean, anim: CharAnim) {
     rect(r, 12 + sx, 21 + b, 3, 3, L.badge[2]!);
     px(r, 12 + sx, 21 + b, L.badge[4]!);
     rect(r, 12 + sx, 23 + b, 3, 1, L.badge[1]!);
+    if (fem && L.hairStyle === 'Longo') {
+      rect(r, 10 + sx, 16 + b, 2, 6, L.hair[2]!);
+      rect(r, 20 + sx, 16 + b, 2, 6, L.hair[2]!);
+    }
   } else {
     rect(r, 13 + sx, 18 + b, 6, 1, mix(L.uniform[1]!, INK, 0.25));
   }
@@ -335,9 +361,17 @@ function drawFront(r: Raster, L: Look, p: Pose, up: boolean, anim: CharAnim) {
     block(r, 12 + sx, hy + 6, 8, 6, L.skin);
     rect(r, 13 + sx, hy + 10, 6, 1, L.skin[1]!);
     rect(r, 14 + sx, hy + 11, 4, 1, L.skin[1]!);
-    // olhos e boca
+    // olhos, rubor feminino discreto e boca
     px(r, 14 + sx, hy + 8, DETAIL.eye); px(r, 17 + sx, hy + 8, DETAIL.eye);
-    px(r, 15 + sx, hy + 10, DETAIL.mouth); px(r, 16 + sx, hy + 10, DETAIL.mouth);
+    if (fem) {
+      px(r, 13 + sx, hy + 7, L.hair[1]!); px(r, 18 + sx, hy + 7, L.hair[1]!);
+      const blush = mix(L.skin[2]!, hex('#e06c75'), 0.42);
+      px(r, 13 + sx, hy + 9, blush); px(r, 18 + sx, hy + 9, blush);
+      px(r, 15 + sx, hy + 10, mix(DETAIL.mouth, hex('#c4555e'), 0.5));
+      px(r, 16 + sx, hy + 10, mix(DETAIL.mouth, hex('#c4555e'), 0.5));
+    } else {
+      px(r, 15 + sx, hy + 10, DETAIL.mouth); px(r, 16 + sx, hy + 10, DETAIL.mouth);
+    }
     drawHairFront(r, cx + sx, hy + 3, L);
     if (L.glasses) {
       rect(r, 12 + sx, hy + 7, 8, 3, DETAIL.glassesFrame);
@@ -349,7 +383,15 @@ function drawFront(r: Raster, L: Look, p: Pose, up: boolean, anim: CharAnim) {
     block(r, 12 + sx, hy + 6, 8, 6, L.hair);
     rect(r, 13 + sx, hy + 11, 6, 1, L.skin[1]!);
     if (L.hairStyle === 'Médio' || L.hairStyle === 'Cacheado') rect(r, 11 + sx, hy + 6, 10, 6, L.hair[2]!);
+    if (L.hairStyle === 'Longo' || (fem && L.hairStyle === 'Curto')) {
+      rect(r, 11 + sx, hy + 6, 10, L.hairStyle === 'Longo' ? 12 : 7, L.hair[2]!);
+      if (L.hairStyle === 'Longo') rect(r, 12 + sx, hy + 18, 8, 2, L.hair[1]!);
+    }
     if (L.hairStyle === 'Preso') rect(r, 15 + sx, hy + 9, 2, 5, L.hair[2]!);
+    if (L.hairStyle === 'Coque') {
+      disc(r, 16 + sx, hy + 9, 3, 2.5, L.hair[2]!);
+      px(r, 15 + sx, hy + 8, L.hair[3]!);
+    }
     if (!L.noHelmet) drawHelmet(r, cx + sx, hy, L, 'back', false);
     drawHeadphones(r, cx + sx, hy + 1, L, 'back');
   }
@@ -411,12 +453,13 @@ function drawSide(r: Raster, L: Look, p: Pose, anim: CharAnim) {
   limb(r, 15 + sx, sy, 15 + far.hx + sx, sy + far.hy - 3, 4, L.uniform.map((c) => mix(c, INK, 0.2)));
   hand(r, 15 + far.hx + sx, sy + far.hy - 3, { ...L, gloves: L.gloves.map((c) => mix(c, INK, 0.2)) });
   // mochila/cinto atrás + tronco
-  block(r, 12 + sx, 18 + b, 9, 12, L.uniform);
-  rect(r, 12 + sx, 18 + b, 9, 2, L.uniform[2]!);
-  if (!L.doctorCoat) stripes(r, 12 + sx, 9, [22 + b, 26 + b], L);
+  const torsoW = L.gender === 'feminino' ? 8 : 9;
+  block(r, 12 + sx, 18 + b, torsoW, 12, L.uniform);
+  rect(r, 12 + sx, 18 + b, torsoW, 2, L.uniform[2]!);
+  if (!L.doctorCoat) stripes(r, 12 + sx, torsoW, [22 + b, 26 + b], L);
   drawDoctorBlouse(r, 16 + sx, 18 + b, L, true);
-  rect(r, 12 + sx, 29 + b, 9, 2, hex('#2a2420'));
-  px(r, 19 + sx, 29 + b, hex('#b99a3c'));
+  rect(r, 12 + sx, 29 + b, torsoW, 2, hex('#2a2420'));
+  px(r, 11 + torsoW + sx, 29 + b, hex('#b99a3c'));
   rect(r, 13 + sx, 18 + b, 6, 1, mix(L.uniform[1]!, INK, 0.25));
   drawLeg(1, false);
   // cabeça de perfil
@@ -425,10 +468,13 @@ function drawSide(r: Raster, L: Look, p: Pose, anim: CharAnim) {
   rect(r, 19 + sx, hy + 8, 2, 2, L.skin[2]!); // nariz
   rect(r, 20 + sx, hy + 9, 1, 1, L.skin[1]!);
   px(r, 18 + sx, hy + 8, DETAIL.eye);
+  if (L.gender === 'feminino') px(r, 17 + sx, hy + 9, mix(L.skin[2]!, hex('#e06c75'), 0.42));
   px(r, 18 + sx, hy + 11, DETAIL.mouth);
   rect(r, 12 + sx, hy + 5, 4, 7, L.hair[2]!); // cabelo atrás
   if (L.hairStyle === 'Raspado') rect(r, 12 + sx, hy + 5, 4, 7, L.skin[1]!);
   if (L.hairStyle === 'Preso') { rect(r, 10 + sx, hy + 8, 3, 5, L.hair[2]!); px(r, 10 + sx, hy + 12, L.hair[1]!); }
+  if (L.hairStyle === 'Coque') { rect(r, 9 + sx, hy + 5, 4, 4, L.hair[2]!); px(r, 9 + sx, hy + 6, L.hair[3]!); }
+  if (L.hairStyle === 'Longo') { rect(r, 10 + sx, hy + 5, 4, 12, L.hair[2]!); px(r, 10 + sx, hy + 9, L.hair[3]!); }
   if (L.hairStyle === 'Cacheado') { rect(r, 10 + sx, hy + 5, 3, 6, L.hair[2]!); px(r, 10 + sx, hy + 6, L.hair[3]!); }
   if (L.hairStyle === 'Médio') rect(r, 11 + sx, hy + 6, 3, 6, L.hair[2]!);
   rect(r, 14 + sx, hy + 10, 4, 1, L.skin[1]!);

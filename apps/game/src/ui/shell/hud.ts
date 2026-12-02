@@ -1,3 +1,4 @@
+import { getTournamentStatus } from '@energia/game-core';
 import type { InteractionTargetInfo } from '../../core/events';
 import { vitals, type VitalsSnapshot } from '../../core/vitals';
 import { sectorInfo } from '@energia/shared';
@@ -7,6 +8,7 @@ import { shellState } from './state';
 
 export interface HudActions {
   missions(): void;
+  tournaments(): void;
   library(): void;
   shop(): void;
   character(): void;
@@ -90,8 +92,26 @@ export function mountHud(root: HTMLElement, actions: HudActions): HudHandle {
   card.append(avatar, idBox);
 
   const actionsBar = el('div', { class: 'ew-hud-actions' });
+  const tournamentBtn = iconButton('Torneio', pixelIcon('trophy'), actions.tournaments, {
+    shortcut: 'T',
+    class: 'ew-hud-tournament-btn',
+  });
+  const tournamentBadge = el('span', { class: 'ew-live-badge', text: 'LIVE' });
+  const syncTournamentBadge = () => {
+    const st = getTournamentStatus();
+    tournamentBtn.classList.toggle('is-tournament-live', st.active);
+    tournamentBadge.hidden = !st.active;
+    tournamentBtn.title = st.active
+      ? `Torneio AO VIVO (${st.title}) — clique ou pressione T`
+      : `Arena de Mini-Torneios (${st.scheduleText}) — próximo: ${st.nextWindowLabel}`;
+  };
+  tournamentBtn.append(tournamentBadge);
+  syncTournamentBadge();
+  const tournamentTimer = window.setInterval(syncTournamentBadge, 15_000);
+
   actionsBar.append(
     iconButton('Missões', pixelIcon('missions'), actions.missions, { shortcut: 'M' }),
+    tournamentBtn,
     iconButton('Biblioteca', pixelIcon('library'), actions.library, { shortcut: 'L' }),
     iconButton('Loja', pixelIcon('shop'), actions.shop, { shortcut: 'B' }),
     iconButton('Personagem', pixelIcon('character'), actions.character, { shortcut: 'P' }),
@@ -210,6 +230,7 @@ export function mountHud(root: HTMLElement, actions: HudActions): HudHandle {
       }
     },
     destroy() {
+      window.clearInterval(tournamentTimer);
       offShell();
       offVitals();
       document.removeEventListener('fullscreenchange', syncFullscreen);

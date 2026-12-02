@@ -1,4 +1,4 @@
-import { sanitizeAppearance } from '@energia/game-core';
+import { sanitizeAppearance, type TournamentGameId } from '@energia/game-core';
 import type {
   CharacterAppearance,
   ClientChatMsg,
@@ -12,6 +12,22 @@ import type { RemoteVehicleState } from '../world/RemotePlayers';
 import { normalizeRoomCode } from './p2pMultiplayer';
 
 export type { CharacterAppearance, Direction, RegionId };
+
+export interface CfTournamentEntry {
+  playerId: string;
+  nickname: string;
+  gameId: TournamentGameId;
+  windowKey: string;
+  score: number;
+  timeMs: number;
+  official: boolean;
+  updatedAt: number;
+}
+
+export interface CfTournamentBoard {
+  windowKey: string;
+  entries: CfTournamentEntry[];
+}
 
 export interface CfWebSocketLike {
   readonly readyState: number;
@@ -41,6 +57,7 @@ export interface CfSessionHooks {
   onHistory: (msgs: ServerChatMsg[]) => void;
   onSystem: (msg: ServerSystemMsg) => void;
   onCounts: (counts: { regionOnline: number; totalInRoom: number }) => void;
+  onTournamentBoard?: (board: CfTournamentBoard) => void;
   onConnected?: (info: { selfId: string; roomCode: string; totalInRoom: number }) => void;
   onDisconnected?: (reason: string, willRetry: boolean) => void;
   getWorld: () => WorldController | null;
@@ -141,13 +158,30 @@ type IncomingPacket =
         region: RegionId;
       };
     }
+  | { t: 'tournament_board'; windowKey: string; entries: CfTournamentEntry[] }
   | { t: 'system'; kind: 'info' | 'aviso' | 'moderacao'; text: string }
   | { t: 'pong' };
 
 const VALID_REGIONS: RegionId[] = ['vila', 'rede', 'campo', 'subestacao', 'cidade'];
 const VALID_DIRS: Direction[] = ['down', 'left', 'right', 'up'];
-const HEARTBEAT_MS = 25_000;
+const HEARTBEAT_MS = 20_000;
 const RETRY_DELAYS_MS = [1500, 3000, 6000, 10_000, 15_000];
+const TAB_CLIENT_KEY = 'energia.mp.clientId';
+
+function resolveTabClientId(localUserId?: string): string {
+  if (localUserId && localUserId.trim()) {
+    return `usr-${localUserId.trim().replace(/[^a-zA-Z0-9_.-]+/g, '')}`.slice(0, 48);
+  }
+  try {
+    const existing = window.sessionStorage?.getItem(TAB_CLIENT_KEY);
+    if (existing) return existing;
+    const generated = `tab-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+    window.sessionStorage?.setItem(TAB_CLIENT_KEY, generated);
+    return generated;
+  } catch {
+    return `tab-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
 
 function asRegion(raw: unknown): RegionId {
   return typeof raw === 'string' && VALID_REGIONS.includes(raw as RegionId) ? (raw as RegionId) : 'vila';
@@ -181,16 +215,21 @@ export function buildCfWsUrl(baseUrl: string, roomCode: string): string {
 export class CfWebsocketSession {
   readonly roomCode: string;
   readonly wsUrl: string;
+  private readonly clientId: string;
   private local: CfLocalState;
   private ws: CfWebSocketLike | null = null;
   private peers = new Map<string, CfRemotePlayer>();
+  private boundWorld: WorldController | null = null;
   private selfId: string | null = null;
   private closed = false;
   private ready = false;
   private lastMoveSent = 0;
+  private lastSentMoving = false;
+  private lastSentVehKey = '';
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempt = 0;
+  private readonly onUnload = () => this.closeSocketGracefully();
 
   constructor(
     readonly baseUrl: string,
@@ -200,7 +239,12 @@ export class CfWebsocketSession {
   ) {
     this.roomCode = normalizeRoomCode(rawRoomCode);
     this.wsUrl = buildCfWsUrl(baseUrl, this.roomCode);
+    this.clientId = resolveTabClientId(hooks.localUserId);
     this.local = { ...initial, appearance: sanitizeAppearance(initial.appearance) };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', this.onUnload);
+      window.addEventListener('beforeunload', this.onUnload);
+    }
     this.openSocket();
   }
 
@@ -222,6 +266,31 @@ export class CfWebsocketSession {
 
   private world(): WorldController | null {
     return this.hooks.getWorld();
+  }
+
+  private ensureWorldSynced(): WorldController | null {
+    const w = this.world();
+    if (w !== this.boundWorld) {
+      this.boundWorld = w;
+      for (const peer of this.peers.values()) peer.renderedInWorld = false;
+      if (w) {
+        for (const peer of this.peers.values()) {
+          if (peer.id !== this.selfId && peer.region === this.local.region) {
+            w.remote.add({
+              id: peer.id,
+              nickname: peer.nickname,
+              appearance: peer.appearance,
+              x: peer.x,
+              y: peer.y,
+              dir: peer.dir,
+              vehicle: peer.vehicle,
+            });
+            peer.renderedInWorld = true;
+          }
+        }
+      }
+    }
+    return w;
   }
 
   private openSocket() {
@@ -246,6 +315,7 @@ export class CfWebsocketSession {
       this.retryAttempt = 0;
       this.sendJson({
         t: 'hello',
+        clientId: this.clientId,
         nickname: this.local.nickname,
         appearanceJson: JSON.stringify(this.local.appearance),
         region: this.local.region,
@@ -256,11 +326,7 @@ export class CfWebsocketSession {
       });
       this.heartbeatTimer = setInterval(() => {
         if (this.ws?.readyState === 1) {
-          try {
-            this.ws.send('ping');
-          } catch {
-            /* onclose tratará reconexão */
-          }
+          this.sendJson({ t: 'ping' });
         }
       }, HEARTBEAT_MS);
     };
@@ -394,6 +460,11 @@ export class CfWebsocketSession {
       return;
     }
 
+    if (pkt.t === 'tournament_board') {
+      this.hooks.onTournamentBoard?.({ windowKey: pkt.windowKey, entries: pkt.entries ?? [] });
+      return;
+    }
+
     if (pkt.t === 'system') {
       const kind: ServerSystemMsg['kind'] = pkt.kind === 'info' ? 'info' : 'aviso';
       this.hooks.onSystem({ kind, text: pkt.text });
@@ -432,11 +503,12 @@ export class CfWebsocketSession {
   }
 
   private syncPeerInWorld(peer: CfRemotePlayer, prev?: CfRemotePlayer) {
-    const world = this.world();
+    const world = this.ensureWorldSynced();
     if (!world) {
       peer.renderedInWorld = false;
       return;
     }
+    if (peer.id === this.selfId) return;
     if (peer.region !== this.local.region) {
       if (peer.renderedInWorld) {
         world.remote.remove(peer.id);
@@ -461,6 +533,7 @@ export class CfWebsocketSession {
   }
 
   reconcileWorld() {
+    this.boundWorld = this.world();
     for (const peer of this.peers.values()) {
       peer.renderedInWorld = false;
       this.syncPeerInWorld(peer);
@@ -506,6 +579,7 @@ export class CfWebsocketSession {
   }
 
   sendMove(x: number, y: number, dir: Direction, moving: boolean, vehicle: RemoteVehicleState | null = null) {
+    this.ensureWorldSynced();
     this.local.x = x;
     this.local.y = y;
     this.local.dir = dir;
@@ -513,9 +587,14 @@ export class CfWebsocketSession {
     this.local.vehicle = vehicle;
     if (!this.active) return;
 
+    const vKey = vehicle ? `${vehicle.id}:${vehicle.role}:${vehicle.seat}:${vehicle.driverId ?? ''}` : '';
+    const stoppedNow = !moving && this.lastSentMoving;
+    const vehChanged = vKey !== this.lastSentVehKey;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (now - this.lastMoveSent < 50) return;
+    if (!stoppedNow && !vehChanged && now - this.lastMoveSent < 50) return;
     this.lastMoveSent = now;
+    this.lastSentMoving = moving;
+    this.lastSentVehKey = vKey;
     this.sendJson({
       t: 'move',
       region: this.local.region,
@@ -532,6 +611,22 @@ export class CfWebsocketSession {
     if (!clean || !this.active) return false;
     const ch = channel === 'global' || channel === 'equipe' ? channel : 'sala';
     return this.sendJson({ t: 'chat', channel: ch, text: clean });
+  }
+
+  submitTournamentScore(payload: {
+    windowKey: string;
+    gameId: TournamentGameId;
+    score: number;
+    timeMs: number;
+    official: boolean;
+  }): boolean {
+    if (!this.active) return false;
+    return this.sendJson({ t: 'tournament_score', ...payload });
+  }
+
+  requestTournamentBoard(windowKey: string): boolean {
+    if (!this.active) return false;
+    return this.sendJson({ t: 'tournament_sync', windowKey });
   }
 
   private emitCounts() {
@@ -571,12 +666,7 @@ export class CfWebsocketSession {
     }
   }
 
-  destroy() {
-    if (this.closed) return;
-    this.closed = true;
-    this.ready = false;
-    this.clearTimers();
-    this.clearWorldPeers();
+  private closeSocketGracefully() {
     const ws = this.ws;
     this.ws = null;
     if (ws) {
@@ -586,5 +676,18 @@ export class CfWebsocketSession {
         /* já fechado */
       }
     }
+  }
+
+  destroy() {
+    if (this.closed) return;
+    this.closed = true;
+    this.ready = false;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', this.onUnload);
+      window.removeEventListener('beforeunload', this.onUnload);
+    }
+    this.clearTimers();
+    this.clearWorldPeers();
+    this.closeSocketGracefully();
   }
 }

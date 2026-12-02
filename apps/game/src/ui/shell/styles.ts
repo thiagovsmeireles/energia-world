@@ -37,9 +37,13 @@ export function ensureShellStyles() {
 .ew-touch-only{display:none!important}
 html.ew-touch .ew-key-hint,html.ew-touch .ew-pc-only{display:none!important}
 html.ew-touch .ew-touch-only{display:flex!important}
+html.ew-touch.ew-driving .ew-hud-mission,html.ew-touch.ew-driving .ew-hud-context{display:none!important}
+.ew-modal-body,.ew-codex-shelf,.ew-codex-reader,.ew-mission-list,.ew-chat-log{touch-action:pan-y;-webkit-overflow-scrolling:touch}
 @media (pointer:coarse),(max-width:820px){
   .ew-key-hint,.ew-pc-only{display:none!important}
   .ew-touch-only{display:flex!important}
+  .ew-hud-context{bottom:calc(152px + env(safe-area-inset-bottom))}
+  .ew-driving .ew-hud-mission,.ew-driving .ew-hud-context{display:none!important}
 }
 
 /* Menu da tela de título */
@@ -239,20 +243,21 @@ html.ew-touch .ew-touch-only{display:flex!important}
 
 /* Codex / Manual Técnico (jogo de fazenda cozy Livro de Campo) */
 .ew-modal--codex{
-  width:min(1160px,96vw);height:min(88vh,740px);border-radius:6px;
+  width:min(1260px,98vw);height:min(92vh,860px);border-radius:6px;
   border:4px solid #2b180a;
   background:linear-gradient(180deg,#f6e6c5,#ebd19e);
   box-shadow:inset 0 0 0 3px #8f4f22,0 8px 0 #231105,0 24px 54px rgba(0,0,0,.72);
 }
 .ew-modal--codex .ew-modal-head{
-  padding:11px 54px 11px 16px;
+  padding:8px 54px 8px 14px;
   background:linear-gradient(180deg,#7c421b,#542a0f);
   border-bottom:3px solid #2b180a;
 }
-.ew-codex-head-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.ew-modal--codex .ew-modal-sub{display:none}
+.ew-codex-head-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ew-codex-meter{
-  display:flex;align-items:center;gap:10px;padding:5px 10px;border-radius:4px;
-  background:#3a1d0a;border:2px solid #2b180a;box-shadow:inset 0 1px 0 #a8642d;min-width:190px;
+  display:flex;align-items:center;gap:10px;padding:4px 9px;border-radius:4px;
+  background:#3a1d0a;border:2px solid #2b180a;box-shadow:inset 0 1px 0 #a8642d;min-width:185px;
 }
 .ew-codex-meter-label{font-family:ui-monospace,Consolas,monospace;font-size:11px;font-weight:900;color:#ffd978;white-space:nowrap}
 .ew-codex-meter-bar{flex:1;height:8px;background:#1f1005;border:1px solid #8f4f22;border-radius:2px;overflow:hidden}
@@ -261,13 +266,13 @@ html.ew-touch .ew-touch-only{display:flex!important}
   padding:0;overflow:hidden;display:flex;flex-direction:column;flex:1;min-height:0;
 }
 .ew-modal--codex .ew-modal-foot{
-  padding:9px 16px;border-top:3px solid #2b180a;background:linear-gradient(180deg,#6e3b18,#542a0f);
+  padding:7px 14px;border-top:3px solid #2b180a;background:linear-gradient(180deg,#6e3b18,#542a0f);
   justify-content:space-between;align-items:center;
 }
 .ew-codex-foot-note{font-size:11px;color:#f3dbad}
 .ew-codex-bar{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  padding:9px 14px;background:#e3c388;border-bottom:3px solid #8f4f22;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:7px 12px;background:#e3c388;border-bottom:3px solid #8f4f22;
 }
 .ew-codex-collections{display:flex;gap:6px;flex-wrap:wrap}
 .ew-codex-col-btn{
@@ -303,8 +308,37 @@ html.ew-touch .ew-touch-only{display:flex!important}
 .ew-codex-result-count{font-family:ui-monospace,Consolas,monospace;font-size:11px;font-weight:900;color:#41230c;white-space:nowrap}
 
 .ew-codex-grid{
-  display:grid;grid-template-columns:335px minmax(0,1fr);flex:1;min-height:0;overflow:hidden;
+  display:grid;grid-template-columns:310px minmax(0,1fr);flex:1;min-height:0;overflow:hidden;
 }
+.ew-codex-grid.is-shelf-collapsed{grid-template-columns:0 minmax(0,1fr)}
+.ew-codex-grid.is-shelf-collapsed .ew-codex-shelf{display:none}
+.ew-codex-toggle-btn,.ew-codex-back-btn{
+  border:2px solid #5c2e14;background:#f7ead0;color:#2b180a;border-radius:4px;
+  padding:4px 9px;font-size:11px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:5px;
+}
+.ew-codex-toggle-btn:hover,.ew-codex-back-btn:hover{background:#ffeaa7}
+.ew-codex-back-btn{display:none}
+.ew-codex-zoomable{position:relative;cursor:zoom-in}
+.ew-codex-zoom-btn{
+  position:absolute;top:12px;right:12px;z-index:2;border:2px solid #2b180a;background:rgba(247,203,77,.94);
+  color:#2b180a;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:900;cursor:pointer;
+  box-shadow:0 2px 0 #4d260b;
+}
+.ew-codex-zoom-btn:hover{background:#ffe580}
+.ew-codex-lightbox{
+  position:fixed;inset:0;z-index:95;background:rgba(10,16,24,.88);backdrop-filter:blur(3px);
+  display:grid;place-items:center;padding:18px;
+}
+.ew-codex-lightbox-card{
+  width:min(1020px,96vw);max-height:94vh;background:#0d2236;border:3px solid #f7cb4d;
+  border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;
+  box-shadow:0 18px 48px rgba(0,0,0,.78);
+}
+.ew-codex-lightbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#fff6df}
+.ew-codex-lightbox-head strong{font-size:15px}
+.ew-codex-lightbox-stage{display:flex;justify-content:center;align-items:center;min-height:0;overflow:auto}
+.ew-codex-zoom-svg{width:100%;max-height:74vh;height:auto;display:block}
+.ew-codex-lightbox-cap{font-size:12px;color:#cde5fa;margin:0}
 .ew-codex-shelf{
   display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
   border-right:3px solid #8f4f22;background:#e8ca92;
@@ -459,10 +493,11 @@ html.ew-touch .ew-touch-only{display:flex!important}
 .ew-codex-svg-mat-thumb{width:46px;height:46px;flex:0 0 auto;border-radius:4px}
 .ew-codex-chip-note{font-size:11px;font-weight:700;color:#6b3b18;padding:3px 4px}
 .ew-codex-visual-grid{
-  display:grid;grid-template-columns:minmax(0,1.45fr) minmax(175px,.75fr);gap:10px;align-items:start;
+  display:grid;grid-template-columns:minmax(0,1.55fr) minmax(240px,.95fr);gap:12px;align-items:stretch;
 }
 .ew-codex-blueprint,.ew-codex-game-preview{
-  background:#fff7e4;border:2px solid #8f4f22;border-radius:5px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0;
+  background:#fffaf0;border:2px solid #8f4f22;border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:7px;min-width:0;
+  box-shadow:0 2px 6px rgba(43,24,10,.1);
 }
 .ew-codex-svg-blueprint,.ew-codex-svg-game,.ew-codex-svg-voltage,.ew-codex-svg-mat-large{
   width:100%;height:auto;display:block;border-radius:4px;
@@ -676,14 +711,18 @@ html.ew-touch .ew-touch-only{display:flex!important}
 
 /* Responsivo */
 @media (max-width:860px){
-  .ew-modal--codex{height:94vh}
-  .ew-codex-bar{padding:8px 12px;gap:6px}
+  .ew-modal--codex{height:95vh;width:98vw}
+  .ew-codex-bar{padding:6px 10px;gap:6px}
   .ew-codex-collections{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;max-width:100%}
   .ew-codex-col-btn{flex:0 0 auto;padding:5px 8px;font-size:11px}
   .ew-codex-cats{flex-wrap:nowrap;overflow-x:auto;padding:7px 10px}
   .ew-codex-chip{flex:0 0 auto}
-  .ew-codex-grid{grid-template-columns:1fr;grid-template-rows:minmax(150px,28%) minmax(0,1fr)}
-  .ew-codex-shelf{border-right:0;border-bottom:3px solid #8f4f22}
+  .ew-codex-grid{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
+  .ew-codex-grid[data-mobile-pane="reader"] .ew-codex-shelf{display:none}
+  .ew-codex-grid[data-mobile-pane="catalog"] .ew-codex-reader{display:none}
+  .ew-codex-shelf{border-right:0;border-bottom:0}
+  .ew-codex-toggle-btn{display:none}
+  .ew-codex-back-btn{display:inline-flex}
   .ew-codex-specs{grid-template-columns:1fr}
   .ew-codex-visual-grid{grid-template-columns:1fr}
   .ew-codex-mat-stage{grid-template-columns:1fr}
@@ -707,20 +746,100 @@ html.ew-touch .ew-touch-only{display:flex!important}
   .ew-hud-name{max-width:110px}
   .ew-xp{width:56px}
 }
-@media (pointer:coarse){
-  .ew-hud-actions{right:64px!important}
-  .ew-hud-card{top:8px;left:8px;max-width:min(54vw,290px);padding:5px 7px;gap:6px}
-  .ew-hud-avatar{width:30px;height:30px}
-  .ew-hud-name{font-size:12px;max-width:130px}
-  .ew-hud-role{font-size:9px}
-  .ew-hud-stats{gap:5px;margin-top:2px;font-size:9px}
-  .ew-xp{width:46px}
-  .ew-vital-track{width:36px}
-  .ew-hud-actions{top:8px;right:8px;display:grid;grid-template-columns:repeat(4,36px);gap:4px;max-width:none}
-  .ew-hud-actions .ew-btn{width:36px;height:36px;min-width:36px;padding:0;justify-content:center;border-radius:4px}
+@media (pointer:coarse),(max-width:820px){
+  .ew-hud-card{top:6px;left:6px;max-width:min(54vw,224px);padding:4px 6px;gap:5px}
+  .ew-hud-avatar{width:28px;height:28px}
+  .ew-hud-name{font-size:12px;line-height:1.15;max-width:120px}
+  .ew-hud-role{font-size:9px;line-height:1.15;max-width:136px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ew-hud-stats{gap:4px;margin-top:2px;font-size:9px;line-height:1.15}
+  .ew-xp{width:42px}
+  .ew-vitals-row{flex-wrap:nowrap;gap:3px;margin-top:3px}
+  .ew-vital{padding:1px 3px;gap:2px}
+  .ew-vital-track{width:18px;height:6px}
+  .ew-vital-val{font-size:9px;min-width:16px}
+  .ew-vital-snack-btn{padding:2px 4px;font-size:9px}
+  .ew-vital-snack-btn span{display:none}
+  .ew-hud-actions{top:8px;right:68px!important;display:grid;grid-template-columns:repeat(4,30px);gap:3px;max-width:none}
+  .ew-hud-actions .ew-btn{width:30px;height:30px;min-width:30px;padding:0;justify-content:center;border-radius:4px}
   .ew-hud-actions .ew-btn span:not(.ew-btn-icon){display:none}
   .ew-hud-actions .ew-fullscreen-button{display:inline-flex!important}
-  .ew-hud-mission{right:8px;bottom:calc(102px + env(safe-area-inset-bottom));width:min(270px,56vw)}
+  .ew-hud-mission{right:8px;bottom:calc(126px + env(safe-area-inset-bottom));width:min(260px,54vw)}
+}
+@media (max-height:460px) and (pointer:coarse),(max-height:460px) and (max-width:920px){
+  .ew-hud-card{top:6px;left:6px;padding:4px 6px}
+  .ew-hud-mission{display:none!important}
+}
+/* Arena de Mini-Torneios Multiplayer + Badge Ao Vivo + Rally HUD */
+.ew-hud-tournament-btn{position:relative}
+.ew-hud-tournament-btn.is-tournament-live{border-color:#f7cb4d!important;box-shadow:inset 0 1px 0 #ffebb0,0 0 10px rgba(242,183,5,.7),0 3px 0 #231105!important}
+.ew-live-badge{
+  position:absolute;top:-5px;right:-4px;background:#d93c3c;color:#fff;font-size:8px;font-weight:900;
+  padding:1px 4px;border-radius:3px;border:1px solid #2b180a;letter-spacing:.04em;
+  animation:ew-pulse .9s infinite alternate;
+}
+.ew-tour-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:11px 14px;border-radius:6px;border:2px solid #8f4f22;background:#fff7e4;margin-bottom:10px;
+}
+.ew-tour-banner.is-live{border-color:#268f52;background:linear-gradient(90deg,#dff7e7,#fff9e6)}
+.ew-tour-banner-main{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.ew-tour-banner-main strong{font-size:14px;color:#2b180a}
+.ew-tour-schedule{font-size:11px;color:#5c3416;font-weight:700}
+.ew-tour-pill{
+  display:inline-block;align-self:flex-start;font-size:10px;font-weight:900;letter-spacing:.05em;
+  padding:2px 8px;border-radius:3px;border:1px solid #2b180a;
+}
+.ew-tour-pill--live{background:#268f52;color:#fff}
+.ew-tour-pill--practice{background:#f7cb4d;color:#2b180a}
+.ew-tour-clock{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:6px 12px;border-radius:5px;background:#3a1d0a;border:2px solid #2b180a;color:#ffe580;min-width:118px;
+}
+.ew-tour-clock small{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#e8c78a}
+.ew-tour-clock strong{font-family:ui-monospace,Consolas,monospace;font-size:15px;font-weight:900}
+.ew-tour-stage{margin-top:10px;display:flex;flex-direction:column;gap:12px}
+.ew-tour-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.ew-tour-card{
+  background:#fff8ea;border:2px solid #8f4f22;border-radius:6px;padding:12px;
+  display:flex;flex-direction:column;gap:8px;box-shadow:0 3px 0 rgba(43,24,10,.15);
+}
+.ew-tour-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ew-tour-icon{font-size:24px;line-height:1}
+.ew-tour-card h3{font-size:15px;font-weight:900;color:#2b180a}
+.ew-tour-card p{font-size:12px;color:#5c3416;flex:1;line-height:1.45}
+.ew-tour-play{display:flex;flex-direction:column;gap:10px}
+.ew-tour-hudrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;
+  background:#3a1d0a;border:2px solid #2b180a;border-radius:5px;padding:8px 12px;color:#fff6df}
+.ew-tour-stat{font-family:ui-monospace,Consolas,monospace;font-size:13px;font-weight:900;color:#ffe580}
+.ew-tour-feedback{font-size:12px;font-weight:800;padding:7px 10px;border-radius:4px;background:#fff7e4;border:2px solid #b6884c;color:#2b180a}
+.ew-tour-stage-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(240px,1fr);gap:12px;align-items:start}
+.ew-tour-choices{display:flex;flex-direction:column;gap:7px}
+.ew-tour-choices h4{font-size:13px;font-weight:900;color:#2b180a}
+.ew-tour-choice{display:flex;flex-direction:column;gap:2px}
+.ew-tour-choice strong{font-family:ui-monospace,Consolas,monospace;font-size:14px;color:#6b3b18}
+.ew-tour-choice span{font-size:11px;color:#5c3416;font-weight:600}
+.ew-tour-mat-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}
+.ew-tour-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.ew-tour-board{display:flex;flex-direction:column;gap:6px}
+.ew-tour-row{
+  display:grid;grid-template-columns:38px minmax(90px,1fr) minmax(110px,1.1fr) auto auto;gap:8px;align-items:center;
+  padding:8px 10px;background:#fff8ea;border:2px solid #b6884c;border-radius:5px;font-size:12px;
+}
+.ew-tour-row.is-podium{border-color:#d9821f;background:#fff1cc}
+.ew-tour-pos{font-size:15px;font-weight:900;text-align:center}
+.ew-tour-gname{font-size:11px;color:#5c3416;font-weight:700}
+.ew-tour-pts{font-family:ui-monospace,Consolas,monospace;font-weight:900;color:#2b180a}
+.ew-rally-hud{
+  position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:28;
+  display:flex;align-items:center;gap:10px;padding:7px 12px;
+  background:linear-gradient(180deg,#593014,#3e200c);border:3px solid #f7cb4d;border-radius:6px;
+  color:#fff6df;font:900 12px system-ui,'Segoe UI',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.6);
+}
+.ew-rally-hud button{border:2px solid #2b180a;border-radius:4px;background:#f7cb4d;color:#2b180a;font:900 11px system-ui;padding:3px 8px;cursor:pointer}
+@media(max-width:760px){
+  .ew-tour-stage-grid{grid-template-columns:1fr}
+  .ew-tour-row{grid-template-columns:32px 1fr auto;gap:5px}
+  .ew-tour-gname{grid-column:2 / 4}
 }
 @media (prefers-reduced-motion:reduce){
   .ew-ui *,.ew-toast{animation:none!important;transition:none!important}

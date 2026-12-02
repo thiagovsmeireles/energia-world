@@ -45,6 +45,7 @@ interface Remote {
   ty: number;
   tAngle: number;
   moving: boolean;
+  lastMoveAt: number;
   nickname: string;
   appearanceKey: string;
   vehicle: RemoteVehicleState | null;
@@ -125,6 +126,7 @@ export class RemotePlayers {
       ty: init.y,
       tAngle: veh ? veh.angle : directionAngle(init.dir ?? 'down'),
       moving: false,
+      lastMoveAt: typeof performance !== 'undefined' ? performance.now() : Date.now(),
       nickname: init.nickname,
       appearanceKey: key,
       vehicle: veh,
@@ -140,6 +142,7 @@ export class RemotePlayers {
     r.tx = x;
     r.ty = y;
     r.moving = moving;
+    r.lastMoveAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     r.actor.face(dir);
     if (vehicle !== undefined) {
       const prevRole = r.vehicle?.role;
@@ -226,13 +229,16 @@ export class RemotePlayers {
 
   update(delta: number) {
     const k = 1 - Math.exp(-delta / 90);
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     for (const r of this.map.values()) {
       const sp = r.actor.sprite;
       const dx = r.tx - sp.x;
       const dy = r.ty - sp.y;
-      if (Math.hypot(dx, dy) > 160) sp.setPosition(r.tx, r.ty);
+      const dist = Math.hypot(dx, dy);
+      if (dist > 160) sp.setPosition(r.tx, r.ty);
       else sp.setPosition(sp.x + dx * k, sp.y + dy * k);
-      const moving = r.moving || Math.hypot(dx, dy) > 1.5;
+      if (dist < 1.5 && now - r.lastMoveAt > 350) r.moving = false;
+      const moving = r.moving || dist > 1.5;
 
       if (r.vehicle?.role === 'driver' && r.vehSprite) {
         r.vehSprite.setPosition(sp.x, sp.y);

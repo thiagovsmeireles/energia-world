@@ -2,6 +2,9 @@ import type { CharacterAppearance, PlayerProfile, SectorId } from '@energia/shar
 import { SECTORS, sectorInfo } from '@energia/shared';
 import { DEFAULT_APPEARANCE, PALETTES, sanitizeAppearance, validateNickname } from '@energia/game-core';
 import { ApiClientError, api } from '../../net/api';
+import { gameApi } from '../../core/gameApi';
+import { session } from '../../core/session';
+import { multiplayer } from '../../net/multiplayer';
 import { createCharacterStage } from './characterStage';
 import { Modal, button, el, textInput, toast } from './dom';
 import { pixelIcon, type PixelIconName } from './pixelIcons';
@@ -120,9 +123,9 @@ export interface CharacterOptions {
 export function openCharacterModal(root: HTMLElement, opts: CharacterOptions = {}): Modal {
   ensureCharacterStyles();
   const profile = shellState.profile;
-  let sector: SectorId | null = profile?.sector ?? null;
-  let appearance: CharacterAppearance = sanitizeAppearance(profile?.appearance ?? DEFAULT_APPEARANCE);
-  let nickname = profile?.nickname ?? '';
+  let sector: SectorId | null = profile?.sector ?? 'ELETRICISTA';
+  let appearance: CharacterAppearance = sanitizeAppearance(profile?.appearance ?? session.appearance ?? DEFAULT_APPEARANCE);
+  let nickname = profile?.nickname ?? session.nickname ?? '';
 
   const stage = createCharacterStage(appearance);
   const modal = new Modal(root, {
@@ -215,7 +218,25 @@ export function openCharacterModal(root: HTMLElement, opts: CharacterOptions = {
     appearance = { ...appearance, ...patch };
     stage.setAppearance(appearance);
   };
+  const genderWrap = el('div', { class: 'ew-chips', role: 'group', ariaLabel: 'Gênero do personagem' });
+  const genderBtns = new Map<'masculino' | 'feminino', HTMLButtonElement>();
+  for (const g of PALETTES.genders) {
+    const gb = el('button', {
+      class: 'ew-chip',
+      type: 'button',
+      text: g.label,
+      dataset: { gender: g.id },
+    });
+    gb.setAttribute('aria-pressed', String((appearance.gender ?? 'masculino') === g.id));
+    gb.addEventListener('click', () => {
+      for (const [id, b] of genderBtns) b.setAttribute('aria-pressed', String(id === g.id));
+      upd({ gender: g.id });
+    });
+    genderBtns.set(g.id, gb);
+    genderWrap.append(gb);
+  }
   appearanceGrid.append(
+    opt('Gênero', genderWrap),
     opt('Tom de pele', swatchGroup(PALETTES.skin, appearance.skin, (i) => upd({ skin: i }))),
     opt('Cabelo', chipGroup(PALETTES.hair, appearance.hair, (i) => upd({ hair: i }))),
     opt('Cor do cabelo', swatchGroup(PALETTES.hairColor, appearance.hairColor, (i) => upd({ hairColor: i }))),
@@ -271,8 +292,31 @@ export function openCharacterModal(root: HTMLElement, opts: CharacterOptions = {
     }
     save.disabled = true;
     save.textContent = 'Salvando…';
+    const sanitized = sanitizeAppearance(appearance);
+    if (!shellState.authenticated) {
+      session.appearance = sanitized;
+      if (nickTrim) session.nickname = nickTrim;
+      gameApi.getWorld()?.applyAppearance(sanitized);
+      multiplayer.sendAppearance(sanitized);
+      modal.close();
+      toast('Visual e gênero aplicados ao seu personagem!', 'success');
+      opts.onDone?.({
+        id: 'sandbox',
+        name: session.nickname,
+        nickname: session.nickname,
+        track: shellState.profile?.track ?? null,
+        sector: chosenSector,
+        characterCreatedAt: new Date().toISOString(),
+        appearance: sanitized,
+      });
+      save.disabled = false;
+      save.textContent = opts.firstTime ? 'Começar no mundo' : 'Salvar personagem';
+      return;
+    }
     try {
-      const updated = await api.updateProfile({ sector: chosenSector, appearance: sanitizeAppearance(appearance), nickname: nickTrim || undefined });
+      const updated = await api.updateProfile({ sector: chosenSector, appearance: sanitized, nickname: nickTrim || undefined });
+      session.appearance = updated.appearance;
+      if (updated.nickname) session.nickname = updated.nickname;
       shellState.setProfile(updated);
       modal.close();
       toast(`${sectorInfo(chosenSector).label}: personagem salvo!`, 'success');

@@ -1,9 +1,13 @@
-import type { CharacterAppearance } from '@energia/shared';
+import type { CharacterAppearance, CharacterGender } from '@energia/shared';
 import { LIMITS } from '@energia/shared';
 
 export const PALETTES = {
+  genders: [
+    { id: 'masculino' as CharacterGender, label: 'Masculino' },
+    { id: 'feminino' as CharacterGender, label: 'Feminino' },
+  ],
   skin: ['#f5d0b0', '#e8b48f', '#c98d63', '#9c6544', '#6b4330'],
-  hair: ['Curto', 'Raspado', 'Médio', 'Preso', 'Cacheado'],
+  hair: ['Curto', 'Raspado', 'Médio', 'Preso', 'Cacheado', 'Longo', 'Coque'],
   hairColor: ['#2b1d14', '#5a3a22', '#a8742f', '#1a1a1a', '#8a8a8a'],
   helmet: ['#ffffff', '#F2B705', '#2B7BD6', '#2BB673', '#E8772E'],
   helmetNames: ['Branco', 'Amarelo', 'Azul', 'Verde', 'Laranja'],
@@ -16,6 +20,7 @@ export const PALETTES = {
 };
 
 export const DEFAULT_APPEARANCE: CharacterAppearance = {
+  gender: 'masculino',
   skin: 1, hair: 0, hairColor: 0, helmet: 1, uniform: 0, boots: 0, teamBadge: '#F2B705',
   ppe: { helmet: true, gloves: true, glasses: false, boots: true },
   tool: 'prancheta',
@@ -30,6 +35,7 @@ const clampIdx = (v: unknown, len: number, d: number) => (Number.isInteger(v) &&
 export function sanitizeAppearance(a: Partial<CharacterAppearance> | undefined): CharacterAppearance {
   const x = a ?? {};
   return {
+    gender: x.gender === 'feminino' ? 'feminino' : 'masculino',
     skin: clampIdx(x.skin, PALETTES.skin.length, DEFAULT_APPEARANCE.skin),
     hair: clampIdx(x.hair, PALETTES.hair.length, DEFAULT_APPEARANCE.hair),
     hairColor: clampIdx(x.hairColor, PALETTES.hairColor.length, DEFAULT_APPEARANCE.hairColor),

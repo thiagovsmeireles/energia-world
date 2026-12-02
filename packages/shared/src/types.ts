@@ -25,7 +25,10 @@ export const COMPETENCIES: { id: Competency; label: string }[] = [
 
 export type ContentStatus = 'RASCUNHO' | 'REVISAO_TECNICA' | 'APROVADO' | 'PUBLICADO' | 'REVISAO_ARQUIVADO';
 
+export type CharacterGender = 'masculino' | 'feminino';
+
 export interface CharacterAppearance {
+  gender?: CharacterGender;
   skin: number; // index na paleta
   hair: number;
   hairColor: number;

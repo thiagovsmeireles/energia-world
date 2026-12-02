@@ -5,7 +5,7 @@ test.describe('Melhorias Gerais — Veículo com 2 passageiros atravessando mapa
   test('embarca 2 passageiros no caminhão, atravessa da Vila para a Rede sem travar e faz manutenção em poste', async ({
     page,
   }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     await openWorld(page);
     await page.locator('#game canvas').focus();
 
@@ -69,8 +69,8 @@ test.describe('Melhorias Gerais — Veículo com 2 passageiros atravessando mapa
 
     // Passagem pavimentada da baia até a avenida vertical x=28*32
     await driveToward(28 * 32, 27 * 32 + 16, 7000);
-    // Desce pela avenida vertical até atravessar o portal sul (campo)
-    await driveToward(28 * 32, 39 * 32 + 24, 9000, 'campo');
+    // Desce pela avenida vertical ampliada (8x) até atravessar o portal sul (y=111 -> campo)
+    await driveToward(28 * 32, 111 * 32 + 24, 30_000, 'campo');
 
     await page.waitForFunction(
       () => (window as unknown as { __ENERGIA__?: { state(): { region: string } } }).__ENERGIA__?.state().region === 'campo',
